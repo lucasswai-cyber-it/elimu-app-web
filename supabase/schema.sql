@@ -1,0 +1,234 @@
+-- =====================================================================
+-- ELIMU - Schema ya Supabase
+-- Endesha faili hili lote kwenye: Supabase Dashboard -> SQL Editor -> New query -> Run
+-- Ni salama kuliendesha mara ya pili (halifuti data).
+-- =====================================================================
+
+create extension if not exists "pgcrypto";
+
+-- ---------- JEDWALI ----------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text not null default '',
+  email text,
+  reg_no text,
+  phone text,
+  role text not null default 'student' check (role in ('admin','teacher','student')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.classes (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  description text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.enrollments (
+  class_id uuid not null references public.classes(id) on delete cascade,
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  primary key (class_id, student_id)
+);
+
+create table if not exists public.quizzes (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  description text,
+  class_id uuid references public.classes(id) on delete set null,
+  duration_minutes int not null default 10,
+  published boolean not null default false,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.questions (
+  id uuid primary key default gen_random_uuid(),
+  quiz_id uuid not null references public.quizzes(id) on delete cascade,
+  text text not null,
+  options jsonb not null,            -- ["A", "B", "C", "D"]
+  correct_index int not null,        -- 0 = chaguo la kwanza
+  position int not null default 0
+);
+
+create table if not exists public.attempts (
+  id uuid primary key default gen_random_uuid(),
+  quiz_id uuid not null references public.quizzes(id) on delete cascade,
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  score int not null,
+  total int not null,
+  answers jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_questions_quiz on public.questions(quiz_id);
+create index if not exists idx_attempts_student on public.attempts(student_id);
+create index if not exists idx_attempts_quiz on public.attempts(quiz_id);
+
+-- ---------- VIFAA VYA USALAMA ----------
+create or replace function public.my_role()
+returns text language sql stable security definer set search_path = public as $$
+  select role from public.profiles where id = auth.uid()
+$$;
+
+create or replace function public.is_staff()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select role in ('admin','teacher') from public.profiles where id = auth.uid()), false)
+$$;
+
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select role = 'admin' from public.profiles where id = auth.uid()), false)
+$$;
+
+create or replace function public.can_access_quiz(p_quiz_id uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.quizzes q
+    where q.id = p_quiz_id
+      and q.published
+      and (
+        q.class_id is null
+        or exists (select 1 from public.enrollments e
+                   where e.class_id = q.class_id and e.student_id = auth.uid())
+      )
+  )
+$$;
+
+-- ---------- PROFILE OTOMATIKI MTU ANAPOJISAJILI ----------
+-- Mtu wa KWANZA kujisajili anakuwa admin. Wengine wote ni student.
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, full_name, email, reg_no, role)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data->>'full_name', ''),
+    new.email,
+    new.raw_user_meta_data->>'reg_no',
+    case when not exists (select 1 from public.profiles) then 'admin' else 'student' end
+  );
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- ---------- RLS (Row Level Security) ----------
+alter table public.profiles    enable row level security;
+alter table public.classes     enable row level security;
+alter table public.enrollments enable row level security;
+alter table public.quizzes     enable row level security;
+alter table public.questions   enable row level security;
+alter table public.attempts    enable row level security;
+
+-- profiles
+drop policy if exists "profiles_select" on public.profiles;
+create policy "profiles_select" on public.profiles for select to authenticated
+  using (id = auth.uid() or public.is_staff());
+
+drop policy if exists "profiles_update_own" on public.profiles;
+create policy "profiles_update_own" on public.profiles for update to authenticated
+  using (id = auth.uid())
+  with check (id = auth.uid() and role = public.my_role());   -- hawezi kujipandisha cheo
+
+drop policy if exists "profiles_update_admin" on public.profiles;
+create policy "profiles_update_admin" on public.profiles for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+-- mwalimu anaweza kuhariri taarifa za wanafunzi (si wadhifa wao)
+drop policy if exists "profiles_update_teacher" on public.profiles;
+create policy "profiles_update_teacher" on public.profiles for update to authenticated
+  using (public.my_role() = 'teacher' and role = 'student')
+  with check (role = 'student');
+
+drop policy if exists "profiles_delete_admin" on public.profiles;
+create policy "profiles_delete_admin" on public.profiles for delete to authenticated
+  using (public.is_admin());
+
+-- classes
+drop policy if exists "classes_select" on public.classes;
+create policy "classes_select" on public.classes for select to authenticated using (true);
+drop policy if exists "classes_write" on public.classes;
+create policy "classes_write" on public.classes for all to authenticated
+  using (public.is_staff()) with check (public.is_staff());
+
+-- enrollments
+drop policy if exists "enroll_select" on public.enrollments;
+create policy "enroll_select" on public.enrollments for select to authenticated
+  using (student_id = auth.uid() or public.is_staff());
+drop policy if exists "enroll_write" on public.enrollments;
+create policy "enroll_write" on public.enrollments for all to authenticated
+  using (public.is_staff()) with check (public.is_staff());
+
+-- quizzes
+drop policy if exists "quizzes_select" on public.quizzes;
+create policy "quizzes_select" on public.quizzes for select to authenticated
+  using (public.is_staff() or public.can_access_quiz(id));
+drop policy if exists "quizzes_write" on public.quizzes;
+create policy "quizzes_write" on public.quizzes for all to authenticated
+  using (public.is_staff()) with check (public.is_staff());
+
+-- questions: WAFANYAKAZI TU (wanafunzi hawaoni majibu sahihi)
+drop policy if exists "questions_staff" on public.questions;
+create policy "questions_staff" on public.questions for all to authenticated
+  using (public.is_staff()) with check (public.is_staff());
+
+-- attempts: kusoma tu (kuandika kunapitia submit_attempt)
+drop policy if exists "attempts_select" on public.attempts;
+create policy "attempts_select" on public.attempts for select to authenticated
+  using (student_id = auth.uid() or public.is_staff());
+drop policy if exists "attempts_delete_staff" on public.attempts;
+create policy "attempts_delete_staff" on public.attempts for delete to authenticated
+  using (public.is_staff());
+
+-- ---------- RPC: maswali bila majibu sahihi ----------
+create or replace function public.get_quiz_questions(p_quiz_id uuid)
+returns table (id uuid, text text, options jsonb, "position" int)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not (public.is_staff() or public.can_access_quiz(p_quiz_id)) then
+    raise exception 'Huna ruhusa ya quiz hii';
+  end if;
+  return query
+    select q.id, q.text, q.options, q.position
+    from public.questions q
+    where q.quiz_id = p_quiz_id
+    order by q.position, q.id;
+end;
+$$;
+
+-- ---------- RPC: kuwasilisha majibu na kusahihisha server-side ----------
+create or replace function public.submit_attempt(p_quiz_id uuid, p_answers jsonb)
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  v_total int;
+  v_score int;
+  v_id uuid;
+begin
+  if not public.can_access_quiz(p_quiz_id) then
+    raise exception 'Huna ruhusa ya quiz hii';
+  end if;
+
+  select count(*),
+         count(*) filter (where (p_answers ->> qs.id::text)::int = qs.correct_index)
+    into v_total, v_score
+  from public.questions qs
+  where qs.quiz_id = p_quiz_id;
+
+  if v_total = 0 then
+    raise exception 'Quiz hii haina maswali';
+  end if;
+
+  insert into public.attempts (quiz_id, student_id, score, total, answers)
+  values (p_quiz_id, auth.uid(), v_score, v_total, p_answers)
+  returning id into v_id;
+
+  return json_build_object('attempt_id', v_id, 'score', v_score, 'total', v_total);
+end;
+$$;
+
+grant execute on function public.get_quiz_questions(uuid) to authenticated;
+grant execute on function public.submit_attempt(uuid, jsonb) to authenticated;

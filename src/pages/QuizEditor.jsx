@@ -1,0 +1,128 @@
+import { useEffect, useState, useCallback } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { supabase } from '../supabaseClient'
+
+const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
+
+export default function QuizEditor() {
+  const { id } = useParams()
+  const [quiz, setQuiz] = useState(null)
+  const [classes, setClasses] = useState([])
+  const [questions, setQuestions] = useState([])
+  const [msg, setMsg] = useState('')
+
+  const load = useCallback(async () => {
+    const [q, c, qs] = await Promise.all([
+      supabase.from('quizzes').select('*').eq('id', id).single(),
+      supabase.from('classes').select('*').order('name'),
+      supabase.from('questions').select('*').eq('quiz_id', id).order('position').order('id'),
+    ])
+    setQuiz(q.data)
+    setClasses(c.data || [])
+    setQuestions(qs.data || [])
+  }, [id])
+  useEffect(() => { load() }, [load])
+
+  const flash = (t) => { setMsg(t); setTimeout(() => setMsg(''), 2000) }
+
+  async function saveQuiz(e) {
+    e.preventDefault()
+    const { error } = await supabase.from('quizzes').update({
+      title: quiz.title,
+      description: quiz.description,
+      class_id: quiz.class_id || null,
+      duration_minutes: Number(quiz.duration_minutes) || 10,
+      published: quiz.published,
+    }).eq('id', id)
+    flash(error ? error.message : 'Imehifadhiwa')
+  }
+
+  async function addQuestion() {
+    const { error } = await supabase.from('questions').insert({
+      quiz_id: id, text: 'Swali jipya', options: ['', '', '', ''], correct_index: 0, position: questions.length,
+    })
+    if (error) return flash(error.message)
+    load()
+  }
+
+  const patchQ = (qid, patch) => setQuestions(questions.map((q) => (q.id === qid ? { ...q, ...patch } : q)))
+  const patchOpt = (q, i, val) => patchQ(q.id, { options: q.options.map((o, k) => (k === i ? val : o)) })
+
+  async function saveQuestion(q) {
+    const opts = q.options.map((o) => o.trim())
+    if (!q.text.trim() || opts.filter(Boolean).length < 2) return flash('Weka swali na angalau chaguo mbili.')
+    if (!opts[q.correct_index]) return flash('Jibu sahihi lazima liwe chaguo lenye maandishi.')
+    const { error } = await supabase.from('questions').update({ text: q.text, options: opts, correct_index: q.correct_index }).eq('id', q.id)
+    flash(error ? error.message : 'Swali limehifadhiwa')
+  }
+
+  async function removeQuestion(q) {
+    if (!confirm('Futa swali hili?')) return
+    await supabase.from('questions').delete().eq('id', q.id)
+    load()
+  }
+
+  if (!quiz) return <div className="center-note">Inapakia...</div>
+
+  return (
+    <>
+      <div className="row-between">
+        <h2>Hariri quiz</h2>
+        <Link to="/quizzes">Rudi</Link>
+      </div>
+
+      <form className="card" onSubmit={saveQuiz}>
+        <label>Kichwa
+          <input required value={quiz.title} onChange={(e) => setQuiz({ ...quiz, title: e.target.value })} />
+        </label>
+        <label>Maelezo
+          <textarea rows="2" value={quiz.description || ''} onChange={(e) => setQuiz({ ...quiz, description: e.target.value })} />
+        </label>
+        <div className="grid2">
+          <label>Darasa
+            <select value={quiz.class_id || ''} onChange={(e) => setQuiz({ ...quiz, class_id: e.target.value })}>
+              <option value="">Madarasa yote</option>
+              {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+          <label>Muda (dakika)
+            <input type="number" min="1" value={quiz.duration_minutes} onChange={(e) => setQuiz({ ...quiz, duration_minutes: e.target.value })} />
+          </label>
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={quiz.published} onChange={(e) => setQuiz({ ...quiz, published: e.target.checked })} />
+          Imechapishwa (wanafunzi wanaweza kuiona)
+        </label>
+        <div className="actions"><span className="spacer" /><button className="btn">Hifadhi quiz</button></div>
+      </form>
+
+      <div className="row-between">
+        <h3>Maswali ({questions.length})</h3>
+        <button className="btn" onClick={addQuestion}>Ongeza swali</button>
+      </div>
+
+      {questions.map((q, n) => (
+        <div className="card question" key={q.id}>
+          <label>Swali {n + 1}
+            <textarea rows="2" value={q.text} onChange={(e) => patchQ(q.id, { text: e.target.value })} />
+          </label>
+          <p className="muted small">Chagua kitufe cha mviringo kwa jibu sahihi.</p>
+          {q.options.map((o, i) => (
+            <div className="opt-edit" key={i}>
+              <input type="radio" name={`c-${q.id}`} checked={q.correct_index === i} onChange={() => patchQ(q.id, { correct_index: i })} aria-label={`Jibu sahihi ni ${LETTERS[i]}`} />
+              <span className="letter">{LETTERS[i]}</span>
+              <input value={o} onChange={(e) => patchOpt(q, i, e.target.value)} placeholder={`Chaguo ${LETTERS[i]}`} />
+            </div>
+          ))}
+          <div className="actions">
+            <button className="btn danger sm" onClick={() => removeQuestion(q)}>Futa</button>
+            <span className="spacer" />
+            <button className="btn sm" onClick={() => saveQuestion(q)}>Hifadhi swali</button>
+          </div>
+        </div>
+      ))}
+
+      {msg && <div className="toast">{msg}</div>}
+    </>
+  )
+}
