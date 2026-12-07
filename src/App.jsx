@@ -1,4 +1,5 @@
-﻿import { Routes, Route, Navigate } from 'react-router-dom'
+﻿import { useEffect } from 'react'
+import { Routes, Route, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth.jsx'
 import { isConfigured } from './supabaseClient'
 import Layout from './components/Layout.jsx'
@@ -38,6 +39,13 @@ function Protected({ children, staffOnly }) {
 }
 
 export default function App() {
+  const navigate = useNavigate()
+  useEffect(() => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') navigate('/profile')
+    })
+    return () => sub.subscription.unsubscribe()
+  }, [navigate])
   if (!isConfigured) return <NotConfigured />
   return (
     <Routes>
@@ -59,6 +67,7 @@ export default function App() {
     </Routes>
   )
 }
+
 
 
 

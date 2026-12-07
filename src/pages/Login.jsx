@@ -4,72 +4,95 @@ import { supabase } from '../supabaseClient'
 import { useAuth } from '../auth.jsx'
 
 export default function Login() {
-  const { session } = useAuth()
-  const [mode, setMode] = useState('login')
+  const { session, loading } = useAuth()
+  const [mode, setMode] = useState('login') // 'login' | 'register' | 'forgot'
   const [classes, setClasses] = useState([])
   const [form, setForm] = useState({
+    email: '',
+    password: '',
     full_name: '',
     reg_no: '',
     phone: '',
     class_id: '',
-    email: '',
-    password: '',
   })
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    supabase
-      .from('classes')
-      .select('id, name')
-      .order('name')
-      .then(({ data }) => setClasses(data || []))
+    supabase.from('classes').select('id, name').order('name').then(({ data }) => {
+      setClasses(data || [])
+    })
   }, [])
 
-  if (session) return <Navigate to="/" replace />
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  if (!loading && session) return <Navigate to="/" replace />
 
-  async function submit(e) {
+  async function handleSubmit(e) {
     e.preventDefault()
-    setBusy(true)
     setMsg(null)
+    setBusy(true)
+
+    if (mode === 'forgot') {
+      const { error } = await supabase.auth.resetPasswordForEmail(form.email.trim(), {
+        redirectTo: `${window.location.origin}/profile`,
+      })
+      setBusy(false)
+      if (error) {
+        setMsg({ type: 'error', text: error.message })
+      } else {
+        setMsg({
+          type: 'ok',
+          text: 'Password reset link sent! Please check your email inbox (and spam folder).',
+        })
+      }
+      return
+    }
+
     if (mode === 'login') {
       const { error } = await supabase.auth.signInWithPassword({
         email: form.email.trim(),
         password: form.password,
       })
       if (error) setMsg({ type: 'error', text: 'Invalid email or password.' })
-    } else {
-      const { data, error } = await supabase.auth.signUp({
-        email: form.email.trim(),
-        password: form.password,
-        options: {
-          data: {
-            full_name: form.full_name.trim(),
-            reg_no: form.reg_no.trim(),
-            phone: form.phone.trim(),
-            class_id: form.class_id || null,
-          },
-        },
-      })
-      if (error) setMsg({ type: 'error', text: error.message })
-      else if (!data.session) {
-        setMsg({
-          type: 'ok',
-          text: 'Account created! Check your email to verify, then log in.',
-        })
-      }
+      setBusy(false)
+      return
     }
+
+    const { data, error } = await supabase.auth.signUp({
+      email: form.email.trim(),
+      password: form.password,
+      options: {
+        data: {
+          full_name: form.full_name.trim(),
+          reg_no: form.reg_no.trim() || null,
+          phone: form.phone.trim() || null,
+          class_id: form.class_id || null,
+        },
+      },
+    })
+
     setBusy(false)
+    if (error) {
+      setMsg({ type: 'error', text: error.message })
+    } else if (!data.session) {
+      setMsg({
+        type: 'ok',
+        text: 'Account created! Check your email to verify, then log in.',
+      })
+      setMode('login')
+    }
   }
 
   return (
     <div className="auth-wrap">
-      <form className="card auth-card" onSubmit={submit}>
-        <img src="/icon.svg" alt="" width="56" height="56" />
+      <form className="card auth-card" onSubmit={handleSubmit}>
+        <img className="brand-logo" src="/icon.svg" alt="Elimu" />
         <h1>Elimu</h1>
         <p className="muted">
-          {mode === 'login' ? 'Log in to your account' : 'Register as a student'}
+          {mode === 'login'
+            ? 'Log in to your account'
+            : mode === 'register'
+              ? 'Register as a student'
+              : 'Reset your password'}
         </p>
 
         {mode === 'register' && (
@@ -80,37 +103,32 @@ export default function Login() {
                 required
                 placeholder="e.g. John Doe"
                 value={form.full_name}
-                onChange={set('full_name')}
-                autoComplete="name"
+                onChange={(e) => setForm({ ...form, full_name: e.target.value })}
               />
             </label>
             <label>
               Registration Number
               <input
-                value={form.reg_no}
-                onChange={set('reg_no')}
                 placeholder="e.g. BCS/2026/001 (optional)"
+                value={form.reg_no}
+                onChange={(e) => setForm({ ...form, reg_no: e.target.value })}
               />
             </label>
             <label>
               Phone Number
               <input
-                type="tel"
-                value={form.phone}
-                onChange={set('phone')}
                 placeholder="e.g. 0712 345 678 (optional)"
-                autoComplete="tel"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
               />
             </label>
             {classes.length > 0 && (
               <label>
                 Class / Course
-                <select value={form.class_id} onChange={set('class_id')}>
+                <select value={form.class_id} onChange={(e) => setForm({ ...form, class_id: e.target.value })}>
                   <option value="">-- Select your class --</option>
                   {classes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
+                    <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>
               </label>
@@ -123,45 +141,67 @@ export default function Login() {
           <input
             type="email"
             required
+            autoComplete="email"
             placeholder="student@example.com"
             value={form.email}
-            onChange={set('email')}
-            autoComplete="email"
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
           />
         </label>
-        <label>
-          Password
-          <input
-            type="password"
-            required
-            minLength={6}
-            placeholder="Angalau herufi 6"
-            value={form.password}
-            onChange={set('password')}
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-          />
-        </label>
+
+        {mode !== 'forgot' && (
+          <label>
+            Password
+            <input
+              type="password"
+              required
+              minLength={6}
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              placeholder="At least 6 characters"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+            />
+          </label>
+        )}
 
         {msg && <div className={`notice ${msg.type}`}>{msg.text}</div>}
 
-        <button className="btn" disabled={busy}>
-          {busy ? 'Please wait...' : mode === 'login' ? 'Log in' : 'Register'}
+        <button className="btn full" disabled={busy}>
+          {busy
+            ? 'Please wait...'
+            : mode === 'login'
+              ? 'Log in'
+              : mode === 'register'
+                ? 'Register'
+                : 'Send Reset Link'}
         </button>
+
+        {mode === 'login' && (
+          <button
+            type="button"
+            className="link-btn"
+            style={{ marginTop: '0.5rem' }}
+            onClick={() => {
+              setMode('forgot')
+              setMsg(null)
+            }}
+          >
+            Forgot password?
+          </button>
+        )}
+
         <button
           type="button"
-          className="btn link"
+          className="link-btn"
           onClick={() => {
             setMode(mode === 'login' ? 'register' : 'login')
             setMsg(null)
           }}
         >
-          {mode === 'login' ? 'Don\'t have an account? Register here' : 'Already have an account? Log in'}
+          {mode === 'login'
+            ? "Don't have an account? Register here"
+            : 'Already have an account? Back to Log in'}
         </button>
       </form>
     </div>
   )
 }
-
-
-
-
