@@ -8,17 +8,20 @@ export default function QuizEditor() {
   const { id } = useParams()
   const [quiz, setQuiz] = useState(null)
   const [classes, setClasses] = useState([])
+  const [notes, setNotes] = useState([])
   const [questions, setQuestions] = useState([])
   const [msg, setMsg] = useState('')
 
   const load = useCallback(async () => {
-    const [q, c, qs] = await Promise.all([
+    const [q, c, n, qs] = await Promise.all([
       supabase.from('quizzes').select('*').eq('id', id).single(),
       supabase.from('classes').select('*').order('name'),
+      supabase.from('notes').select('id, subject, title').order('subject').order('title'),
       supabase.from('questions').select('*').eq('quiz_id', id).order('position').order('id'),
     ])
     setQuiz(q.data)
     setClasses(c.data || [])
+    setNotes(n.data || [])
     setQuestions(qs.data || [])
   }, [id])
   useEffect(() => { load() }, [load])
@@ -31,6 +34,7 @@ export default function QuizEditor() {
       title: quiz.title,
       description: quiz.description,
       class_id: quiz.class_id || null,
+      note_id: quiz.note_id || null,
       duration_minutes: Number(quiz.duration_minutes) || 10,
       published: quiz.published,
       allow_retake: quiz.allow_retake ?? true,
@@ -90,6 +94,14 @@ export default function QuizEditor() {
             <input type="number" min="1" value={quiz.duration_minutes} onChange={(e) => setQuiz({ ...quiz, duration_minutes: e.target.value })} />
           </label>
         </div>
+        <label>Notes za kusoma kwanza kabla ya quiz (si lazima)
+          <select value={quiz.note_id || ''} onChange={(e) => setQuiz({ ...quiz, note_id: e.target.value })}>
+            <option value="">-- Hakuna sharti la notes --</option>
+            {notes.map((n) => (
+              <option key={n.id} value={n.id}>{n.subject}: {n.title}</option>
+            ))}
+          </select>
+        </label>
         <label className="check">
           <input type="checkbox" checked={quiz.published} onChange={(e) => setQuiz({ ...quiz, published: e.target.checked })} />
           Imechapishwa (wanafunzi wanaweza kuiona)

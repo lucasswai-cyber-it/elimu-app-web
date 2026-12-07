@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 import { useAuth } from '../auth.jsx'
@@ -10,23 +10,28 @@ export default function Dashboard() {
 
   useEffect(() => {
     async function load() {
-      const count = (t, q) => q.then((r) => r.count ?? 0)
+      const count = (q) => q.then((r) => r.count ?? 0)
       if (isStaff) {
-        const [students, classes, quizzes, attempts] = await Promise.all([
-          count('p', supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'student')),
-          count('c', supabase.from('classes').select('*', { count: 'exact', head: true })),
-          count('q', supabase.from('quizzes').select('*', { count: 'exact', head: true })),
-          count('a', supabase.from('attempts').select('*', { count: 'exact', head: true })),
+        const [students, classes, notes, quizzes, attempts] = await Promise.all([
+          count(supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'student')),
+          count(supabase.from('classes').select('*', { count: 'exact', head: true })),
+          count(supabase.from('notes').select('*', { count: 'exact', head: true })),
+          count(supabase.from('quizzes').select('*', { count: 'exact', head: true })),
+          count(supabase.from('attempts').select('*', { count: 'exact', head: true })),
         ])
         setStats([
-          ['Wanafunzi', students], ['Madarasa', classes], ['Quiz', quizzes], ['Majaribio', attempts],
+          ['Wanafunzi', students], ['Madarasa', classes], ['Notes', notes], ['Quiz', quizzes], ['Majaribio', attempts],
         ])
       } else {
-        const [open, done] = await Promise.all([
-          count('q', supabase.from('quizzes').select('*', { count: 'exact', head: true }).eq('published', true)),
-          count('a', supabase.from('attempts').select('*', { count: 'exact', head: true }).eq('student_id', profile.id)),
+        const [notesOpen, notesRead, open, done] = await Promise.all([
+          count(supabase.from('notes').select('*', { count: 'exact', head: true }).eq('published', true)),
+          count(supabase.from('note_reads').select('*', { count: 'exact', head: true }).eq('student_id', profile.id)),
+          count(supabase.from('quizzes').select('*', { count: 'exact', head: true }).eq('published', true)),
+          count(supabase.from('attempts').select('*', { count: 'exact', head: true }).eq('student_id', profile.id)),
         ])
-        setStats([['Quiz zilizopo', open], ['Ulizofanya', done]])
+        setStats([
+          ['Notes zilizopo', notesOpen], ['Ulizosoma', notesRead], ['Quiz zilizopo', open], ['Ulizofanya', done],
+        ])
       }
       const { data } = await supabase
         .from('attempts')
@@ -52,7 +57,11 @@ export default function Dashboard() {
           <h3>Matokeo ya hivi karibuni</h3>
           <Link to="/results">Yote</Link>
         </div>
-        {recent.length === 0 && <p className="muted">Bado hakuna majaribio. {!isStaff && <Link to="/quizzes">Anza quiz</Link>}</p>}
+        {recent.length === 0 && (
+          <p className="muted">
+            Bado hakuna majaribio. {!isStaff && <><Link to="/notes">Soma Notes</Link> au <Link to="/quizzes">Anza quiz</Link></>}
+          </p>
+        )}
         <ul className="list">
           {recent.map((a) => (
             <li key={a.id}>

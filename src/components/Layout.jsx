@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router-dom'
+﻿import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth.jsx'
 
 const roleLabel = { admin: 'Msimamizi', teacher: 'Mwalimu', student: 'Mwanafunzi' }
@@ -9,6 +9,7 @@ export default function Layout() {
   const links = [
     { to: '/', label: 'Nyumbani', end: true },
     ...(isStaff ? [{ to: '/students', label: 'Wanafunzi' }, { to: '/classes', label: 'Madarasa' }] : []),
+    { to: '/notes', label: 'Notes' },
     { to: '/quizzes', label: 'Quiz' },
     { to: '/results', label: 'Matokeo' },
     { to: '/profile', label: 'Wasifu' },

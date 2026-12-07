@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
+﻿import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './auth.jsx'
 import { isConfigured } from './supabaseClient'
 import Layout from './components/Layout.jsx'
@@ -6,6 +6,9 @@ import Login from './pages/Login.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Students from './pages/Students.jsx'
 import Classes from './pages/Classes.jsx'
+import Notes from './pages/Notes.jsx'
+import NoteEditor from './pages/NoteEditor.jsx'
+import ReadNote from './pages/ReadNote.jsx'
 import Quizzes from './pages/Quizzes.jsx'
 import QuizEditor from './pages/QuizEditor.jsx'
 import TakeQuiz from './pages/TakeQuiz.jsx'
@@ -45,6 +48,9 @@ export default function App() {
         <Route index element={<Dashboard />} />
         <Route path="students" element={<Protected staffOnly><Students /></Protected>} />
         <Route path="classes" element={<Protected staffOnly><Classes /></Protected>} />
+        <Route path="notes" element={<Notes />} />
+        <Route path="notes/:id" element={<ReadNote />} />
+        <Route path="notes/:id/edit" element={<Protected staffOnly><NoteEditor /></Protected>} />
         <Route path="quizzes" element={<Quizzes />} />
         <Route path="quizzes/:id/edit" element={<Protected staffOnly><QuizEditor /></Protected>} />
         <Route path="quizzes/:id/take" element={<TakeQuiz />} />

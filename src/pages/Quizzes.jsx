@@ -8,19 +8,30 @@ export default function Quizzes() {
   const nav = useNavigate()
   const [quizzes, setQuizzes] = useState([])
   const [done, setDone] = useState({})
+  const [readIds, setReadIds] = useState(new Set())
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('quizzes').select('*, classes(name)').order('created_at', { ascending: false })
+    const { data } = await supabase
+      .from('quizzes')
+      .select('*, classes(name), notes(id, title, subject)')
+      .order('created_at', { ascending: false })
     setQuizzes(data || [])
     if (!isStaff) {
-      const { data: at } = await supabase
-        .from('attempts')
-        .select('quiz_id, score, total')
-        .eq('student_id', profile.id)
-        .order('created_at', { ascending: false })
+      const [{ data: at }, { data: reads }] = await Promise.all([
+        supabase
+          .from('attempts')
+          .select('quiz_id, score, total')
+          .eq('student_id', profile.id)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('note_reads')
+          .select('note_id')
+          .eq('student_id', profile.id),
+      ])
       const m = {}
       ;(at || []).forEach((a) => { if (!m[a.quiz_id]) m[a.quiz_id] = a })
       setDone(m)
+      setReadIds(new Set((reads || []).map((r) => r.note_id)))
     }
   }, [isStaff, profile.id])
   useEffect(() => { load() }, [load])
@@ -59,12 +70,14 @@ export default function Quizzes() {
           {quizzes.map((qz) => {
             const attempt = done[qz.id]
             const locked = !isStaff && attempt && qz.allow_retake === false
+            const needsNote = !isStaff && qz.note_id && !readIds.has(qz.note_id)
             return (
               <li key={qz.id}>
                 <div>
                   <b>{qz.title}</b>
                   <small>
                     {qz.classes?.name || 'Madarasa yote'} · dakika {qz.duration_minutes}
+                    {qz.notes ? ` · Somo: ${qz.notes.title}` : ''}
                     {qz.allow_retake === false ? ' · Jaribio moja' : ''}
                     {isStaff && (qz.published ? ' · Imechapishwa' : ' · Rasimu')}
                   </small>
@@ -85,6 +98,8 @@ export default function Quizzes() {
                       )}
                       {locked ? (
                         <span className="tag">Imekamilika</span>
+                      ) : needsNote ? (
+                        <Link className="btn ghost sm" to={`/notes/${qz.note_id}`}>Soma Notes Kwanza</Link>
                       ) : (
                         <Link className="btn sm" to={`/quizzes/${qz.id}/take`}>{attempt ? 'Rudia' : 'Anza'}</Link>
                       )}
