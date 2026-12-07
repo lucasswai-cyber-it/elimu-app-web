@@ -85,7 +85,12 @@ export default function Login() {
   return (
     <div className="auth-wrap">
       <form className="card auth-card" onSubmit={handleSubmit}>
-        <img className="brand-logo" src="/icon.svg" alt="Elimu" />
+        <img
+          className="brand-logo"
+          src="/icon.svg"
+          alt="Elimu"
+          style={{ width: '56px', height: '56px', margin: '0 auto 0.5rem', display: 'block' }}
+        />
         <h1>Elimu</h1>
         <p className="muted">
           {mode === 'login'
@@ -175,32 +180,35 @@ export default function Login() {
                 : 'Send Reset Link'}
         </button>
 
-        {mode === 'login' && (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.6rem', marginTop: '1rem' }}>
+          {mode === 'login' && (
+            <button
+              type="button"
+              className="link-btn"
+              style={{ margin: 0 }}
+              onClick={() => {
+                setMode('forgot')
+                setMsg(null)
+              }}
+            >
+              Forgot password?
+            </button>
+          )}
+
           <button
             type="button"
             className="link-btn"
-            style={{ marginTop: '0.5rem' }}
+            style={{ margin: 0 }}
             onClick={() => {
-              setMode('forgot')
+              setMode(mode === 'login' ? 'register' : 'login')
               setMsg(null)
             }}
           >
-            Forgot password?
+            {mode === 'login'
+              ? "Don't have an account? Register here"
+              : 'Already have an account? Back to Log in'}
           </button>
-        )}
-
-        <button
-          type="button"
-          className="link-btn"
-          onClick={() => {
-            setMode(mode === 'login' ? 'register' : 'login')
-            setMsg(null)
-          }}
-        >
-          {mode === 'login'
-            ? "Don't have an account? Register here"
-            : 'Already have an account? Back to Log in'}
-        </button>
+        </div>
       </form>
     </div>
   )
