@@ -254,7 +254,7 @@ export default function ReadNote() {
         </div>
         <div className="tags">
           <Link className="btn ghost sm" to="/notes">Rudi kwenye Notes</Link>
-          {isStaff && <Link className="btn sm" to="{`/notes/${note.id}/edit`}">Hariri</Link>}
+          {isStaff && <Link className="btn sm" to={`/notes/${note.id}/edit`}>Hariri</Link>}
         </div>
       </div>
 
@@ -271,12 +271,12 @@ export default function ReadNote() {
       {(prevNote || nextNote) && (
         <div className="row-between" style={{ marginTop: '1rem' }}>
           {prevNote ? (
-            <Link className="btn ghost sm" to="{`/notes/${prevNote.id}`}">
+            <Link className="btn ghost sm" to={`/notes/${prevNote.id}`}>
               ← {prevNote.title}
             </Link>
           ) : <span />}
           {nextNote ? (
-            <Link className="btn ghost sm" to="{`/notes/${nextNote.id}`}">
+            <Link className="btn ghost sm" to={`/notes/${nextNote.id}`}>
               {nextNote.title} →
             </Link>
           ) : <span />}
@@ -312,11 +312,11 @@ export default function ReadNote() {
             <div className="tags" style={{ marginTop: '.5rem' }}>
               {linkedQuizzes.map((qz) =>
                 isStaff ? (
-                  <Link className="btn ghost sm" key="{qz.id}" to="{`/quizzes/${qz.id}/edit`}">
+                  <Link className="btn ghost sm" key={qz.id} to={`/quizzes/${qz.id}/edit`}>
                     {qz.title} (Hariri)
                   </Link>
                 ) : readDone ? (
-                  <Link className="btn sm" key="{qz.id}" to="{`/quizzes/${qz.id}/take`}">
+                  <Link className="btn sm" key={qz.id} to={`/quizzes/${qz.id}/take`}>
                     Anza Quiz: {qz.title}
                   </Link>
                 ) : (
@@ -332,3 +332,4 @@ export default function ReadNote() {
     </>
   )
 }
+
