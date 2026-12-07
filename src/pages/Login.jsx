@@ -66,7 +66,7 @@ export default function Login() {
   return (
     <div className="auth-wrap">
       <form className="card auth-card" onSubmit={submit}>
-        <img src="/icons/icon.svg" alt="" width="56" height="56" />
+        <img src="/icon.svg" alt="" width="56" height="56" />
         <h1>Elimu</h1>
         <p className="muted">
           {mode === 'login' ? 'Log in to your account' : 'Register as a student'}
@@ -123,7 +123,7 @@ export default function Login() {
           <input
             type="email"
             required
-            placeholder="jina@mfano.com"
+            placeholder="student@example.com"
             value={form.email}
             onChange={set('email')}
             autoComplete="email"
@@ -161,5 +161,6 @@ export default function Login() {
     </div>
   )
 }
+
 
 

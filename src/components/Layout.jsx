@@ -19,7 +19,7 @@ export default function Layout() {
     <div className="shell">
       <header className="topbar">
         <div className="brand">
-          <img src="/icons/icon.svg" alt="" width="28" height="28" />
+          <img src="/icon.svg" alt="" width="28" height="28" />
           <span>Elimu</span>
         </div>
         <div className="who">
@@ -41,5 +41,6 @@ export default function Layout() {
     </div>
   )
 }
+
 
 
