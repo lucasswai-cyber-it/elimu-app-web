@@ -40,7 +40,7 @@ export default function NoteEditor() {
       position: Number(note.position) || 0,
       published: note.published,
     }).eq('id', id)
-    flash(error ? error.message : 'Notes zimehifadhiwa!')
+    flash(error ? error.message : 'Notes saved!')
   }
 
   if (!note) return <div className="center-note">Loading...</div>
@@ -57,7 +57,7 @@ export default function NoteEditor() {
 
       <form className="card" onSubmit={save}>
         <div className="grid2">
-          <label>Subject (mf. Subject of 1 - 5 au jina of somo)
+          <label>Subject (e.g. Computer Networks)
             <input
               list="subjects-list"
               required
@@ -69,7 +69,7 @@ export default function NoteEditor() {
               {DEFAULT_SUBJECTS.map((s) => <option key={s} value={s} />)}
             </datalist>
           </label>
-          <label>Darasa
+          <label>Class
             <select value={note.class_id || ''} onChange={(e) => setNote({ ...note, class_id: e.target.value })}>
               <option value="">All classes</option>
               {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -91,14 +91,14 @@ export default function NoteEditor() {
             required
             value={note.content || ''}
             onChange={(e) => setNote({ ...note, content: e.target.value })}
-            placeholder="Andika maelezo ya kina hapa... Tumia # kwa kichwa kikuu, ## kwa kichwa kidogo, na * kwa orodha."
+            placeholder="Write detailed notes here... Use # for main heading, ## for subheading, and * for bullet lists."
             style={{ lineHeight: 1.6, fontFamily: 'inherit' }}
           />
         </label>
 
         <label className="check">
           <input type="checkbox" checked={note.published} onChange={(e) => setNote({ ...note, published: e.target.checked })} />
-          Published (wanafunzi wanaweza kusoma)
+          Published (students wanaweza kusoma)
         </label>
 
         <div className="actions">
@@ -111,6 +111,7 @@ export default function NoteEditor() {
     </>
   )
 }
+
 
 
 

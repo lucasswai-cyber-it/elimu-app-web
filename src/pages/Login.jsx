@@ -38,7 +38,7 @@ export default function Login() {
         email: form.email.trim(),
         password: form.password,
       })
-      if (error) setMsg({ type: 'error', text: 'Email au nenosiri si sahihi.' })
+      if (error) setMsg({ type: 'error', text: 'Invalid email or password.' })
     } else {
       const { data, error } = await supabase.auth.signUp({
         email: form.email.trim(),
@@ -56,7 +56,7 @@ export default function Login() {
       else if (!data.session) {
         setMsg({
           type: 'ok',
-          text: 'Akaunti imeundwa! Angalia barua pepe yako kuthibitisha, kisha ingia.',
+          text: 'Account created! Check your email to verify, then log in.',
         })
       }
     }
@@ -145,7 +145,7 @@ export default function Login() {
         {msg && <div className={`notice ${msg.type}`}>{msg.text}</div>}
 
         <button className="btn" disabled={busy}>
-          {busy ? 'Subiri...' : mode === 'login' ? 'Log in' : 'Register'}
+          {busy ? 'Please wait...' : mode === 'login' ? 'Log in' : 'Register'}
         </button>
         <button
           type="button"
@@ -155,12 +155,13 @@ export default function Login() {
             setMsg(null)
           }}
         >
-          {mode === 'login' ? 'Don't have an account? Register here' : 'Tayari una akaunti? Log in'}
+          {mode === 'login' ? 'Don\'t have an account? Register here' : 'Already have an account? Log in'}
         </button>
       </form>
     </div>
   )
 }
+
 
 
 

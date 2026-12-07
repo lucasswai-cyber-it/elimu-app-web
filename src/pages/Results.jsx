@@ -51,7 +51,7 @@ export default function Results() {
     const blob = new Blob(['\ufeff' + [head.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = 'matokeo.csv'
+    a.download = 'results.csv'
     a.click()
   }
 
@@ -134,6 +134,7 @@ export default function Results() {
     </>
   )
 }
+
 
 
 

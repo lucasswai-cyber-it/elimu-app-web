@@ -20,7 +20,7 @@ export default function Dashboard() {
           count(supabase.from('attempts').select('*', { count: 'exact', head: true })),
         ])
         setStats([
-          ['Students', students], ['Classes', classes], ['Notes', notes], ['Quiz', quizzes], ['Majaribio', attempts],
+          ['Students', students], ['Classes', classes], ['Notes', notes], ['Quiz', quizzes], ['Attempts', attempts],
         ])
       } else {
         const [notesOpen, notesRead, open, done] = await Promise.all([
@@ -30,7 +30,7 @@ export default function Dashboard() {
           count(supabase.from('attempts').select('*', { count: 'exact', head: true }).eq('student_id', profile.id)),
         ])
         setStats([
-          ['Notes zilizopo', notesOpen], ['Ulizosoma', notesRead], ['Quiz zilizopo', open], ['Ulizofanya', done],
+          ['Available Notes', notesOpen], ['Notes Completed', notesRead], ['Available Quizzes', open], ['Quizzes Taken', done],
         ])
       }
       const { data } = await supabase
@@ -59,7 +59,7 @@ export default function Dashboard() {
         </div>
         {recent.length === 0 && (
           <p className="muted">
-            Bado hakuna majaribio. {!isStaff && <><Link to="/notes">Read Notes</Link> au <Link to="/quizzes">Start quiz</Link></>}
+            No attempts yet. {!isStaff && <><Link to="/notes">Read Notes</Link> or <Link to="/quizzes">Start quiz</Link></>}
           </p>
         )}
         <ul className="list">
@@ -77,6 +77,7 @@ export default function Dashboard() {
     </>
   )
 }
+
 
 
 

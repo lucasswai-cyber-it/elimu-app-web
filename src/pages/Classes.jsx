@@ -27,14 +27,14 @@ export default function Classes() {
   }
 
   async function rename(c) {
-    const name = prompt('Jina jipya of darasa', c.name)
+    const name = prompt('New class name', c.name)
     if (!name || name === c.name) return
     await supabase.from('classes').update({ name }).eq('id', c.id)
     load()
   }
 
   async function remove(c) {
-    if (!confirm(`Delete darasa "${c.name}"? Students hawatafutwa, wataondolewa kwenye darasa hili tu.`)) return
+    if (!confirm(`Delete class "${c.name}"? Students will not be deleted, only removed from this class.`)) return
     await supabase.from('classes').delete().eq('id', c.id)
     load()
   }
@@ -43,23 +43,23 @@ export default function Classes() {
     <>
       <h2>Classes</h2>
       <form className="card inline-form" onSubmit={add}>
-        <input required placeholder="Jina of darasa (mf. Form One A)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <input required placeholder="Class name (e.g. BCS Year 2)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <input placeholder="Description (si lazima)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-        <button className="btn">Ongeza darasa</button>
+        <button className="btn">Add Class</button>
       </form>
       {err && <div className="notice error">{err}</div>}
 
       <div className="card flush">
-        {classes.length === 0 && <p className="muted pad">Bado hakuna darasa. Ongeza of kwanza hapo juu.</p>}
+        {classes.length === 0 && <p className="muted pad">No classes yet. Add your first class above.</p>}
         <ul className="list">
           {classes.map((c) => (
             <li key={c.id}>
               <div>
                 <b>{c.name}</b>
-                <small>{counts[c.id] || 0} wanafunzi{c.description ? ` · ${c.description}` : ''}</small>
+                <small>{counts[c.id] || 0} students{c.description ? ` · ${c.description}` : ''}</small>
               </div>
               <div className="tags">
-                <button className="btn ghost sm" onClick={() => rename(c)}>Badili jina</button>
+                <button className="btn ghost sm" onClick={() => rename(c)}>Rename</button>
                 <button className="btn danger sm" onClick={() => remove(c)}>Delete</button>
               </div>
             </li>
@@ -69,6 +69,7 @@ export default function Classes() {
     </>
   )
 }
+
 
 
 

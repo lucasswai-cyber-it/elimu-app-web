@@ -62,7 +62,7 @@ export default function Notes() {
   return (
     <>
       <div className="row-between">
-        <h2>Notes za Masomo</h2>
+        <h2>Study Notes</h2>
         {isStaff && <button className="btn" onClick={create}>Ongeza Notes</button>}
       </div>
 
@@ -80,7 +80,7 @@ export default function Notes() {
       <div className="card flush">
         {shown.length === 0 && (
           <p className="muted pad">
-            {isStaff ? 'Bado hujaweka notes za masomo. Bonyeza "Ongeza Notes" kuanza.' : 'No notes available zilizochapishwa kwa sasa.'}
+            {isStaff ? 'No study notes added yet. Click "Add Notes" to get started.' : 'No published notes available right now.'}
           </p>
         )}
         <ul className="list">
@@ -108,7 +108,7 @@ export default function Notes() {
                     </>
                   ) : (
                     <>
-                      {isRead && <span className="tag">✓ Umesoma</span>}
+                      {isRead && <span className="tag">✓ Completed</span>}
                       <Link className="btn sm" to={`/notes/${n.id}`}>
                         {isRead ? 'Read tena' : 'Read Notes'}
                       </Link>
@@ -123,6 +123,7 @@ export default function Notes() {
     </>
   )
 }
+
 
 
 

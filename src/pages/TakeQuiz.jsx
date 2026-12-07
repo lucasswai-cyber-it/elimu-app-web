@@ -152,7 +152,7 @@ export default function TakeQuiz() {
           <button className="btn" onClick={() => setStep(step + 1)}>Next</button>
         ) : (
           <button className="btn" disabled={busy} onClick={() => {
-            if (answered < qs.length && !confirm(`Hujajibu maswali ${qs.length - answered}. Submit hivyo hivyo?`)) return
+            if (answered < qs.length && !confirm(`You have ${qs.length - answered} unanswered questions. Submit anyway?`)) return
             submit()
           }}>{busy ? 'Submitting...' : 'Submit'}</button>
         )}
@@ -160,6 +160,7 @@ export default function TakeQuiz() {
     </div>
   )
 }
+
 
 
 

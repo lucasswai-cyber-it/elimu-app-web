@@ -39,7 +39,7 @@ export default function QuizEditor() {
       published: quiz.published,
       allow_retake: quiz.allow_retake ?? true,
     }).eq('id', id)
-    flash(error ? error.message : 'Imehifadhiwa')
+    flash(error ? error.message : 'Saved')
   }
 
   async function addQuestion() {
@@ -55,14 +55,14 @@ export default function QuizEditor() {
 
   async function saveQuestion(q) {
     const opts = q.options.map((o) => o.trim())
-    if (!q.text.trim() || opts.filter(Boolean).length < 2) return flash('Weka swali na angalau chaguo mbili.')
-    if (!opts[q.correct_index]) return flash('Correct Answer lazima liwe chaguo lenye maandishi.')
+    if (!q.text.trim() || opts.filter(Boolean).length < 2) return flash('Enter a question and at least two options.')
+    if (!opts[q.correct_index]) return flash('The correct answer must be an option with text.')
     const { error } = await supabase.from('questions').update({ text: q.text, options: opts, correct_index: q.correct_index }).eq('id', q.id)
-    flash(error ? error.message : 'Question limehifadhiwa')
+    flash(error ? error.message : 'Question saved')
   }
 
   async function removeQuestion(q) {
-    if (!confirm('Delete swali hili?')) return
+    if (!confirm('Delete this question?')) return
     await supabase.from('questions').delete().eq('id', q.id)
     load()
   }
@@ -84,7 +84,7 @@ export default function QuizEditor() {
           <textarea rows="2" value={quiz.description || ''} onChange={(e) => setQuiz({ ...quiz, description: e.target.value })} />
         </label>
         <div className="grid2">
-          <label>Darasa
+          <label>Class
             <select value={quiz.class_id || ''} onChange={(e) => setQuiz({ ...quiz, class_id: e.target.value })}>
               <option value="">All classes</option>
               {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -94,9 +94,9 @@ export default function QuizEditor() {
             <input type="number" min="1" value={quiz.duration_minutes} onChange={(e) => setQuiz({ ...quiz, duration_minutes: e.target.value })} />
           </label>
         </div>
-        <label>Notes za kusoma kwanza kabla ya quiz (si lazima)
+        <label>Notes required to read before taking quiz (optional)
           <select value={quiz.note_id || ''} onChange={(e) => setQuiz({ ...quiz, note_id: e.target.value })}>
-            <option value="">-- Hakuna sharti of notes --</option>
+            <option value="">-- No prerequisite notes --</option>
             {notes.map((n) => (
               <option key={n.id} value={n.id}>{n.subject}: {n.title}</option>
             ))}
@@ -104,17 +104,17 @@ export default function QuizEditor() {
         </label>
         <label className="check">
           <input type="checkbox" checked={quiz.published} onChange={(e) => setQuiz({ ...quiz, published: e.target.checked })} />
-          Published (wanafunzi wanaweza kuiona)
+          Published (students wanaweza kuiona)
         </label>
         <label className="check">
           <input type="checkbox" checked={quiz.allow_retake ?? true} onChange={(e) => setQuiz({ ...quiz, allow_retake: e.target.checked })} />
-          Ruhusu wanafunzi kurudia quiz hii
+          Ruhusu students kurudia quiz hii
         </label>
         <div className="actions"><span className="spacer" /><button className="btn">Save quiz</button></div>
       </form>
 
       <div className="row-between">
-        <h3>Maswali ({questions.length})</h3>
+        <h3>Questions ({questions.length})</h3>
         <button className="btn" onClick={addQuestion}>Add Question</button>
       </div>
 
@@ -123,7 +123,7 @@ export default function QuizEditor() {
           <label>Question {n + 1}
             <textarea rows="2" value={q.text} onChange={(e) => patchQ(q.id, { text: e.target.value })} />
           </label>
-          <p className="muted small">Chagua kitufe cha mviringo kwa jibu sahihi.</p>
+          <p className="muted small">Select the radio button for the correct answer.</p>
           {q.options.map((o, i) => (
             <div className="opt-edit" key={i}>
               <input type="radio" name={`c-${q.id}`} checked={q.correct_index === i} onChange={() => patchQ(q.id, { correct_index: i })} aria-label={`Correct Answer ni ${LETTERS[i]}`} />
@@ -134,7 +134,7 @@ export default function QuizEditor() {
           <div className="actions">
             <button className="btn danger sm" onClick={() => removeQuestion(q)}>Delete</button>
             <span className="spacer" />
-            <button className="btn sm" onClick={() => saveQuestion(q)}>Save swali</button>
+            <button className="btn sm" onClick={() => saveQuestion(q)}>Save Question</button>
           </div>
         </div>
       ))}
@@ -143,6 +143,7 @@ export default function QuizEditor() {
     </>
   )
 }
+
 
 
 
