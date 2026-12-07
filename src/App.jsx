@@ -1,7 +1,7 @@
 ﻿import { useEffect } from 'react'
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth.jsx'
-import { isConfigured } from './supabaseClient'
+import { isConfigured, supabase } from './supabaseClient'
 import Layout from './components/Layout.jsx'
 import Login from './pages/Login.jsx'
 import Dashboard from './pages/Dashboard.jsx'
@@ -22,7 +22,9 @@ function NotConfigured() {
       <div className="card">
         <h2>Supabase Not Configured</h2>
         <p>
-          Create a <code>.env</code> file in the project root (copy from <code>.env.example</code>), add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code>, then restart <code>npm run dev</code>.
+          Create a <code>.env</code> file in the project root (copy from <code>.env.example</code>), add{' '}
+          <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code>, then restart{' '}
+          <code>npm run dev</code>.
         </p>
       </div>
     </div>
@@ -40,12 +42,14 @@ function Protected({ children, staffOnly }) {
 
 export default function App() {
   const navigate = useNavigate()
+
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'PASSWORD_RECOVERY') navigate('/profile')
     })
     return () => sub.subscription.unsubscribe()
   }, [navigate])
+
   if (!isConfigured) return <NotConfigured />
   return (
     <Routes>
@@ -67,8 +71,3 @@ export default function App() {
     </Routes>
   )
 }
-
-
-
-
-
