@@ -200,3 +200,18 @@ legend { font-size: .9rem; font-weight: 600; padding: 0 .3rem; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Formatted Study Notes */
+.note-body { line-height: 1.75; font-size: 1rem; }
+.note-h1 { font-size: 1.35rem; margin: 1.25rem 0 .6rem; color: var(--primary); border-bottom: 1px solid var(--border); padding-bottom: .35rem; }
+.note-h1:first-child { margin-top: 0; }
+.note-h2 { font-size: 1.15rem; margin: 1.2rem 0 .5rem; color: var(--text); }
+.note-h3 { font-size: 1.02rem; margin: 1rem 0 .4rem; color: var(--text); }
+.note-p { margin: 0 0 .85rem; }
+.note-ul, .note-ol { margin: 0 0 1rem; padding-left: 1.4rem; }
+.note-ul li, .note-ol li { margin-bottom: .45rem; }
+.inline-code { background: #f1f5f9; border: 1px solid var(--border); border-radius: 4px; padding: .1rem .35rem; font-family: ui-monospace, monospace; font-size: .88em; color: #0f172a; }
+.note-code { background: #0f172a; color: #f8fafc; padding: .9rem 1rem; border-radius: 8px; overflow-x: auto; font-family: ui-monospace, monospace; font-size: .88rem; line-height: 1.5; margin: .85rem 0; }
+.note-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.note-table th, .note-table td { border: 1px solid var(--border); padding: .55rem .75rem; text-align: left; }
+.note-table th { background: #f8fafc; font-weight: 600; }

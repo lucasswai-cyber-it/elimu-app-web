@@ -1,132 +1,334 @@
 ﻿import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 import { useAuth } from '../auth.jsx'
 
-function renderFormatted(text) {
-  return (text || '').split('\n').map((line, i) => {
-    const trimmed = line.trim()
-    if (!trimmed) return <div key={i} style={{ height: '0.65rem' }} />
-    if (trimmed.startsWith('### ')) return <h4 key={i} style={{ marginTop: '1.1rem', marginBottom: '0.35rem' }}>{trimmed.slice(4)}</h4>
-    if (trimmed.startsWith('## ')) return <h3 key={i} style={{ marginTop: '1.3rem', marginBottom: '0.4rem' }}>{trimmed.slice(3)}</h3>
-    if (trimmed.startsWith('# ')) return <h2 key={i} style={{ marginTop: '1.5rem', marginBottom: '0.5rem' }}>{trimmed.slice(2)}</h2>
-    if (trimmed.startsWith('* ') || trimmed.startsWith('- ')) {
-      return <li key={i} style={{ marginLeft: '1.25rem', lineHeight: 1.7 }}>{trimmed.slice(2)}</li>
+function renderInline(text) {
+  const parts = []
+  const regex = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g
+  let lastIndex = 0
+  let match
+  let key = 0
+
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(text.slice(lastIndex, match.index))
     }
-    return <p key={i} style={{ lineHeight: 1.75, margin: '0.4rem 0' }}>{line}</p>
-  })
+    const token = match[0]
+    if (token.startsWith('**') && token.endsWith('**')) {
+      parts.push(<strong key={key++}>{token.slice(2, -2)}</strong>)
+    } else if (token.startsWith('*') && token.endsWith('*')) {
+      parts.push(<em key={key++}>{token.slice(1, -1)}</em>)
+    } else if (token.startsWith('`') && token.endsWith('`')) {
+      parts.push(<code key={key++} className="inline-code">{token.slice(1, -1)}</code>)
+    }
+    lastIndex = regex.lastIndex
+  }
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex))
+  }
+  return parts
+}
+
+function renderMarkdown(content) {
+  if (!content) return null
+  const lines = content.split('\n')
+  const elements = []
+  let i = 0
+  let key = 0
+
+  while (i < lines.length) {
+    const line = lines[i]
+    const trimmed = line.trim()
+
+    // Code block ```
+    if (trimmed.startsWith('```')) {
+      const codeLines = []
+      i++
+      while (i < lines.length && !lines[i].trim().startsWith('```')) {
+        codeLines.push(lines[i])
+        i++
+      }
+      elements.push(
+        <pre key={key++} className="note-code">
+          <code>{codeLines.join('\n')}</code>
+        </pre>
+      )
+      i++
+      continue
+    }
+
+    // Markdown Table | a | b |
+    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+      const tableRows = []
+      while (i < lines.length && lines[i].trim().startsWith('|') && lines[i].trim().endsWith('|')) {
+        tableRows.push(lines[i].trim())
+        i++
+      }
+      const parsedRows = tableRows
+        .filter((r) => !/^\|[\s:-]+\|$/.test(r.replace(/\|/g, '|').replace(/[^|\s:-]/g, 'x')))
+        .filter((r) => !r.replace(/\|/g, '').trim().match(/^[:\-\s]+$/))
+        .map((r) =>
+          r
+            .slice(1, -1)
+            .split('|')
+            .map((cell) => cell.trim())
+        )
+
+      if (parsedRows.length > 0) {
+        const [header, ...body] = parsedRows
+        elements.push(
+          <div key={key++} className="table-wrap" style={{ margin: '1rem 0' }}>
+            <table className="note-table">
+              <thead>
+                <tr>
+                  {header.map((cell, ci) => (
+                    <th key={ci}>{renderInline(cell)}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {body.map((row, ri) => (
+                  <tr key={ri}>
+                    {row.map((cell, ci) => (
+                      <td key={ci}>{renderInline(cell)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      }
+      continue
+    }
+
+    // Headings
+    if (trimmed.startsWith('### ')) {
+      elements.push(<h4 key={key++} className="note-h3">{renderInline(trimmed.slice(4))}</h4>)
+      i++
+      continue
+    }
+    if (trimmed.startsWith('## ')) {
+      elements.push(<h3 key={key++} className="note-h2">{renderInline(trimmed.slice(3))}</h3>)
+      i++
+      continue
+    }
+    if (trimmed.startsWith('# ')) {
+      elements.push(<h2 key={key++} className="note-h1">{renderInline(trimmed.slice(2))}</h2>)
+      i++
+      continue
+    }
+
+    // Unordered list (* or -)
+    if (/^(\*|-)\s+/.test(trimmed)) {
+      const items = []
+      while (i < lines.length && /^(\*|-)\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^(\*|-)\s+/, ''))
+        i++
+      }
+      elements.push(
+        <ul key={key++} className="note-ul">
+          {items.map((item, idx) => (
+            <li key={idx}>{renderInline(item)}</li>
+          ))}
+        </ul>
+      )
+      continue
+    }
+
+    // Ordered list (1. 2. ...)
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const items = []
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^\d+\.\s+/, ''))
+        i++
+      }
+      elements.push(
+        <ol key={key++} className="note-ol">
+          {items.map((item, idx) => (
+            <li key={idx}>{renderInline(item)}</li>
+          ))}
+        </ol>
+      )
+      continue
+    }
+
+    // Empty line
+    if (!trimmed) {
+      i++
+      continue
+    }
+
+    // Normal paragraph
+    elements.push(<p key={key++} className="note-p">{renderInline(trimmed)}</p>)
+    i++
+  }
+
+  return elements
 }
 
 export default function ReadNote() {
   const { id } = useParams()
   const { isStaff, profile } = useAuth()
-  const nav = useNavigate()
   const [note, setNote] = useState(null)
-  const [quizzes, setQuizzes] = useState([])
-  const [isRead, setIsRead] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [siblings, setSiblings] = useState([])
+  const [linkedQuizzes, setLinkedQuizzes] = useState([])
+  const [readDone, setReadDone] = useState(false)
+  const [marking, setMarking] = useState(false)
   const [err, setErr] = useState('')
 
   useEffect(() => {
+    let active = true
     async function load() {
-      const { data: n, error } = await supabase
+      setErr('')
+      setNote(null)
+      const { data, error } = await supabase
         .from('notes')
         .select('*, classes(name)')
         .eq('id', id)
-        .maybeSingle()
-      if (error || !n) return setErr('Notes hazipatikani au huna ruhusa.')
-      setNote(n)
+        .single()
 
-      const { data: qz } = await supabase
-        .from('quizzes')
-        .select('id, title, duration_minutes')
-        .eq('note_id', id)
-        .eq('published', true)
-      setQuizzes(qz || [])
+      if (!active) return
+      if (error) {
+        setErr(error.message)
+        return
+      }
+      setNote(data)
 
-      if (!isStaff) {
-        const { data: r } = await supabase
+      const [{ data: qz }, { data: subjNotes }] = await Promise.all([
+        supabase
+          .from('quizzes')
+          .select('id, title, duration_minutes, published')
+          .eq('note_id', id),
+        supabase
+          .from('notes')
+          .select('id, title, position')
+          .eq('subject', data.subject)
+          .order('position', { ascending: true }),
+      ])
+
+      if (!active) return
+      setLinkedQuizzes((qz || []).filter((q) => isStaff || q.published))
+      setSiblings(subjNotes || [])
+
+      if (!isStaff && profile?.id) {
+        const { data: rd } = await supabase
           .from('note_reads')
-          .select('note_id')
+          .select('id')
           .eq('note_id', id)
           .eq('student_id', profile.id)
           .maybeSingle()
-        setIsRead(!!r)
+        if (active) setReadDone(!!rd)
       }
     }
     load()
-  }, [id, isStaff, profile.id])
+    return () => { active = false }
+  }, [id, isStaff, profile?.id])
 
-  async function markComplete(goQuizId) {
-    setBusy(true)
-    if (!isStaff && !isRead) {
-      await supabase
-        .from('note_reads')
-        .upsert({ note_id: id, student_id: profile.id }, { onConflict: 'note_id,student_id' })
-      setIsRead(true)
-    }
-    setBusy(false)
-    if (goQuizId) nav(`/quizzes/${goQuizId}/take`)
+  async function markAsRead() {
+    if (isStaff || readDone || marking) return
+    setMarking(true)
+    const { error } = await supabase
+      .from('note_reads')
+      .upsert({ note_id: id, student_id: profile.id }, { onConflict: 'note_id,student_id' })
+    setMarking(false)
+    if (!error) setReadDone(true)
+    else alert(error.message)
   }
 
-  if (err) return <div className="card"><div className="notice error">{err}</div><Link to="/notes">Rudi kwenye Notes</Link></div>
-  if (!note) return <div className="center-note">Inapakia...</div>
+  if (err) return <div className="notice error">Hitilafu: {err}</div>
+  if (!note) return <p className="muted">Inapakia notes...</p>
+
+  const currentIdx = siblings.findIndex((s) => s.id === note.id)
+  const prevNote = currentIdx > 0 ? siblings[currentIdx - 1] : null
+  const nextNote = currentIdx >= 0 && currentIdx < siblings.length - 1 ? siblings[currentIdx + 1] : null
 
   return (
     <>
       <div className="row-between">
         <div>
-          <small className="muted">{note.subject} · {note.classes?.name || 'Madarasa yote'}</small>
-          <h2 style={{ marginTop: 2 }}>{note.title}</h2>
+          <span className="tag">{note.subject}</span>
+          <h2 style={{ marginTop: '.4rem' }}>{note.title}</h2>
+          <small className="muted">{note.classes?.name || 'Madarasa yote'}</small>
         </div>
         <div className="tags">
-          {isStaff && <Link className="btn ghost sm" to={`/notes/${id}/edit`}>Hariri</Link>}
-          <Link to="/notes">Rudi</Link>
+          <Link className="btn ghost sm" to="/notes">Rudi kwenye Notes</Link>
+          {isStaff && <Link className="btn sm" to="{`/notes/${note.id}/edit`}">Hariri</Link>}
         </div>
       </div>
 
-      <article className="card" style={{ padding: '1.25rem 1.5rem' }}>
-        {note.summary && (
-          <p className="muted" style={{ borderBottom: '1px solid #e5e7eb', paddingBottom: '0.75rem', marginBottom: '1rem' }}>
-            <b>Muhtasari:</b> {note.summary}
-          </p>
-        )}
-        <div>{renderFormatted(note.content)}</div>
-      </article>
-
-      {!isStaff && (
-        <div className="card">
-          {quizzes.length > 0 ? (
-            <>
-              <h3>Quiz ya Mada Hii</h3>
-              <p className="muted">Ukimaliza kusoma notes hizi, bonyeza kitufe hapo chini kuanza quiz:</p>
-              <div className="tags" style={{ marginTop: '0.5rem' }}>
-                {quizzes.map((qz) => (
-                  <button
-                    key={qz.id}
-                    className="btn"
-                    disabled={busy}
-                    onClick={() => markComplete(qz.id)}
-                  >
-                    {isRead ? `Anza Quiz: ${qz.title}` : `Nimemaliza Kusoma — Anza ${qz.title}`}
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            <div className="row-between">
-              <span>{isRead ? '✓ Umeshamaliza kusoma notes hizi.' : 'Umeshamaliza kusoma notes hizi?'}</span>
-              {!isRead ? (
-                <button className="btn" disabled={busy} onClick={() => markComplete(null)}>
-                  Nimemaliza Kusoma
-                </button>
-              ) : (
-                <Link className="btn ghost" to="/quizzes">Nenda kwenye Quiz</Link>
-              )}
-            </div>
-          )}
+      {note.summary && (
+        <div className="notice" style={{ marginBottom: '1rem' }}>
+          <b>Muhtasari:</b> {note.summary}
         </div>
       )}
+
+      <div className="card note-body">
+        {renderMarkdown(note.content)}
+      </div>
+
+      {(prevNote || nextNote) && (
+        <div className="row-between" style={{ marginTop: '1rem' }}>
+          {prevNote ? (
+            <Link className="btn ghost sm" to="{`/notes/${prevNote.id}`}">
+              ← {prevNote.title}
+            </Link>
+          ) : <span />}
+          {nextNote ? (
+            <Link className="btn ghost sm" to="{`/notes/${nextNote.id}`}">
+              {nextNote.title} →
+            </Link>
+          ) : <span />}
+        </div>
+      )}
+
+      <div className="card" style={{ marginTop: '1rem' }}>
+        {!isStaff ? (
+          <div className="row-between">
+            <div>
+              <b>Uthibitisho wa Kusoma</b>
+              <p className="muted" style={{ margin: '.25rem 0 0' }}>
+                {readDone
+                  ? 'Tayari umesoma notes hizi. Sasa unaweza kufanya quiz husika.'
+                  : 'Bonyeza kitufe kuthibitisha umesoma na kuelewa notes hizi kabla ya kufanya quiz.'}
+              </p>
+            </div>
+            {readDone ? (
+              <span className="score pass">Umeshasoma ✓</span>
+            ) : (
+              <button className="btn" onClick={markAsRead} disabled={marking}>
+                {marking ? 'Inahifadhi...' : 'Nimemaliza Kusoma'}
+              </button>
+            )}
+          </div>
+        ) : (
+          <p className="muted" style={{ margin: 0 }}>Unaona ukurasa huu kama Mwalimu/Msimamizi.</p>
+        )}
+
+        {linkedQuizzes.length > 0 && (
+          <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
+            <b>Quiz zinazohusiana na somo hili:</b>
+            <div className="tags" style={{ marginTop: '.5rem' }}>
+              {linkedQuizzes.map((qz) =>
+                isStaff ? (
+                  <Link className="btn ghost sm" key="{qz.id}" to="{`/quizzes/${qz.id}/edit`}">
+                    {qz.title} (Hariri)
+                  </Link>
+                ) : readDone ? (
+                  <Link className="btn sm" key="{qz.id}" to="{`/quizzes/${qz.id}/take`}">
+                    Anza Quiz: {qz.title}
+                  </Link>
+                ) : (
+                  <span key={qz.id} className="tag">
+                    {qz.title} (Maliza kusoma kufungua)
+                  </span>
+                )
+              )}
+            </div>
+          </div>
+        )}
+      </div>
     </>
   )
 }
