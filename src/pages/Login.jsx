@@ -69,7 +69,7 @@ export default function Login() {
         <img src="/icons/icon.svg" alt="" width="56" height="56" />
         <h1>Elimu</h1>
         <p className="muted">
-          {mode === 'login' ? 'Ingia kwenye akaunti yako' : 'Jisajili kama mwanafunzi'}
+          {mode === 'login' ? 'Log in to your account' : 'Register as a student'}
         </p>
 
         {mode === 'register' && (
@@ -78,7 +78,7 @@ export default function Login() {
               Full Name
               <input
                 required
-                placeholder="Mf. Amina Juma"
+                placeholder="e.g. John Doe"
                 value={form.full_name}
                 onChange={set('full_name')}
                 autoComplete="name"
@@ -89,24 +89,24 @@ export default function Login() {
               <input
                 value={form.reg_no}
                 onChange={set('reg_no')}
-                placeholder="Mf. BIT/2026/001 (si lazima)"
+                placeholder="e.g. BCS/2026/001 (optional)"
               />
             </label>
             <label>
-              Namba ya simu
+              Phone Number
               <input
                 type="tel"
                 value={form.phone}
                 onChange={set('phone')}
-                placeholder="Mf. 0712 345 678 (si lazima)"
+                placeholder="e.g. 0712 345 678 (optional)"
                 autoComplete="tel"
               />
             </label>
             {classes.length > 0 && (
               <label>
-                Darasa / Kozi
+                Class / Course
                 <select value={form.class_id} onChange={set('class_id')}>
-                  <option value="">-- Chagua darasa lako --</option>
+                  <option value="">-- Select your class --</option>
                   {classes.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -145,7 +145,7 @@ export default function Login() {
         {msg && <div className={`notice ${msg.type}`}>{msg.text}</div>}
 
         <button className="btn" disabled={busy}>
-          {busy ? 'Subiri...' : mode === 'login' ? 'Ingia' : 'Jisajili'}
+          {busy ? 'Subiri...' : mode === 'login' ? 'Log in' : 'Register'}
         </button>
         <button
           type="button"
@@ -155,10 +155,11 @@ export default function Login() {
             setMsg(null)
           }}
         >
-          {mode === 'login' ? 'Huna akaunti? Jisajili hapa' : 'Tayari una akaunti? Ingia'}
+          {mode === 'login' ? 'Don't have an account? Register here' : 'Tayari una akaunti? Log in'}
         </button>
       </form>
     </div>
   )
 }
+
 

@@ -7,3 +7,4 @@ export const isConfigured = Boolean(url && key)
 
 export const supabase = createClient(url || 'http://localhost', key || 'missing-key')
 
+

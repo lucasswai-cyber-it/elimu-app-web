@@ -22,7 +22,7 @@ export default function Profile() {
     const { error } = await supabase.from('profiles').update(f).eq('id', profile.id)
     if (error) return setMsg({ type: 'error', text: error.message })
     await refreshProfile()
-    setMsg({ type: 'ok', text: 'Taarifa zimehifadhiwa.' })
+    setMsg({ type: 'ok', text: 'Profile saved successfully.' })
   }
 
   async function changePw(e) {
@@ -61,4 +61,5 @@ export default function Profile() {
     </>
   )
 }
+
 

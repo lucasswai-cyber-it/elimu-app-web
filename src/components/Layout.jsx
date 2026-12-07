@@ -11,7 +11,7 @@ export default function Layout() {
     ...(isStaff ? [{ to: '/students', label: 'Students' }, { to: '/classes', label: 'Classes' }] : []),
     { to: '/notes', label: 'Notes' },
     { to: '/quizzes', label: 'Quiz' },
-    { to: '/results', label: 'Matokeo' },
+    { to: '/results', label: 'Results' },
     { to: '/profile', label: 'Profile' },
   ]
 
@@ -41,4 +41,5 @@ export default function Layout() {
     </div>
   )
 }
+
 

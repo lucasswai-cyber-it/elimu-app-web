@@ -55,7 +55,7 @@ export default function Students() {
   }
 
   async function remove() {
-    if (!confirm(`Delete ${edit.full_name}? Matokeo yake yote yatafutwa pia.`)) return
+    if (!confirm(`Delete ${edit.full_name}? Results yake yote yatafutwa pia.`)) return
     const { error } = await supabase.from('profiles').delete().eq('id', edit.id)
     if (error) return setErr(error.message)
     setEdit(null)
@@ -124,7 +124,7 @@ export default function Students() {
             )}
             <fieldset>
               <legend>Classes</legend>
-              {classes.length === 0 && <p className="muted">Tengeneza darasa kwanza kwenye ukurasa wa Classes.</p>}
+              {classes.length === 0 && <p className="muted">Create Class kwanza kwenye ukurasa wa Classes.</p>}
               {classes.map((c) => (
                 <label className="check" key={c.id}>
                   <input type="checkbox" checked={edit.class_ids.includes(c.id)} onChange={() => toggleClass(c.id)} />
@@ -145,4 +145,5 @@ export default function Students() {
     </>
   )
 }
+
 

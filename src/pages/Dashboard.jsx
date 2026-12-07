@@ -54,7 +54,7 @@ export default function Dashboard() {
 
       <section className="card">
         <div className="row-between">
-          <h3>Matokeo ya hivi karibuni</h3>
+          <h3>Results ya hivi karibuni</h3>
           <Link to="/results">Yote</Link>
         </div>
         {recent.length === 0 && (
@@ -77,4 +77,5 @@ export default function Dashboard() {
     </>
   )
 }
+
 
