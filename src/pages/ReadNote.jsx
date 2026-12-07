@@ -237,8 +237,8 @@ export default function ReadNote() {
     else alert(error.message)
   }
 
-  if (err) return <div className="notice error">Hitilafu: {err}</div>
-  if (!note) return <p className="muted">Inapakia notes...</p>
+  if (err) return <div className="notice error">Error: {err}</div>
+  if (!note) return <p className="muted">Loading notes...</p>
 
   const currentIdx = siblings.findIndex((s) => s.id === note.id)
   const prevNote = currentIdx > 0 ? siblings[currentIdx - 1] : null
@@ -250,17 +250,17 @@ export default function ReadNote() {
         <div>
           <span className="tag">{note.subject}</span>
           <h2 style={{ marginTop: '.4rem' }}>{note.title}</h2>
-          <small className="muted">{note.classes?.name || 'Madarasa yote'}</small>
+          <small className="muted">{note.classes?.name || 'All classes'}</small>
         </div>
         <div className="tags">
-          <Link className="btn ghost sm" to="/notes">Rudi kwenye Notes</Link>
-          {isStaff && <Link className="btn sm" to={`/notes/${note.id}/edit`}>Hariri</Link>}
+          <Link className="btn ghost sm" to="/notes">Back to Notes</Link>
+          {isStaff && <Link className="btn sm" to={`/notes/${note.id}/edit`}>Edit</Link>}
         </div>
       </div>
 
       {note.summary && (
         <div className="notice" style={{ marginBottom: '1rem' }}>
-          <b>Muhtasari:</b> {note.summary}
+          <b>Summary:</b> {note.summary}
         </div>
       )}
 
@@ -287,41 +287,41 @@ export default function ReadNote() {
         {!isStaff ? (
           <div className="row-between">
             <div>
-              <b>Uthibitisho wa Kusoma</b>
+              <b>Reading Confirmation</b>
               <p className="muted" style={{ margin: '.25rem 0 0' }}>
                 {readDone
-                  ? 'Tayari umesoma notes hizi. Sasa unaweza kufanya quiz husika.'
-                  : 'Bonyeza kitufe kuthibitisha umesoma na kuelewa notes hizi kabla ya kufanya quiz.'}
+                  ? 'You have already completed these notes. You can now take the linked quiz.'
+                  : 'Click the button below to confirm you have read and understood these notes before taking the quiz.'}
               </p>
             </div>
             {readDone ? (
-              <span className="score pass">Umeshasoma ✓</span>
+              <span className="score pass">Completed ✓</span>
             ) : (
               <button className="btn" onClick={markAsRead} disabled={marking}>
-                {marking ? 'Inahifadhi...' : 'Nimemaliza Kusoma'}
+                {marking ? 'Saving...' : 'Mark as Read'}
               </button>
             )}
           </div>
         ) : (
-          <p className="muted" style={{ margin: 0 }}>Unaona ukurasa huu kama Mwalimu/Msimamizi.</p>
+          <p className="muted" style={{ margin: 0 }}>You are viewing this page as an Instructor/Admin.</p>
         )}
 
         {linkedQuizzes.length > 0 && (
           <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
-            <b>Quiz zinazohusiana na somo hili:</b>
+            <b>Quizzes linked to this module:</b>
             <div className="tags" style={{ marginTop: '.5rem' }}>
               {linkedQuizzes.map((qz) =>
                 isStaff ? (
                   <Link className="btn ghost sm" key={qz.id} to={`/quizzes/${qz.id}/edit`}>
-                    {qz.title} (Hariri)
+                    {qz.title} (Edit)
                   </Link>
                 ) : readDone ? (
                   <Link className="btn sm" key={qz.id} to={`/quizzes/${qz.id}/take`}>
-                    Anza Quiz: {qz.title}
+                    Start Quiz: {qz.title}
                   </Link>
                 ) : (
                   <span key={qz.id} className="tag">
-                    {qz.title} (Maliza kusoma kufungua)
+                    {qz.title} (Complete reading to unlock)
                   </span>
                 )
               )}
@@ -332,4 +332,5 @@ export default function ReadNote() {
     </>
   )
 }
+
 

@@ -43,7 +43,7 @@ export default function Results() {
   const avg = shown.length ? Math.round(shown.reduce((s, r) => s + (r.score / r.total) * 100, 0) / shown.length) : 0
 
   function exportCsv() {
-    const head = ['Mwanafunzi', 'Namba', 'Quiz', 'Alama', 'Jumla', 'Asilimia', 'Tarehe']
+    const head = ['Student', 'Namba', 'Quiz', 'Alama', 'Jumla', 'Asilimia', 'Tarehe']
     const lines = shown.map((r) => [
       r.profiles?.full_name, r.profiles?.reg_no, r.quizzes?.title, r.score, r.total,
       Math.round((r.score / r.total) * 100), new Date(r.created_at).toLocaleString('sw-TZ'),
@@ -58,20 +58,20 @@ export default function Results() {
   return (
     <>
       <div className="row-between">
-        <h2>{isStaff ? 'Matokeo ya wanafunzi' : 'Matokeo yangu'}</h2>
-        {isStaff && shown.length > 0 && <button className="btn ghost sm" onClick={exportCsv}>Pakua CSV</button>}
+        <h2>{isStaff ? 'Student Results' : 'My Results'}</h2>
+        {isStaff && shown.length > 0 && <button className="btn ghost sm" onClick={exportCsv}>Export CSV</button>}
       </div>
 
       <div className="toolbar">
         <select value={quizId} onChange={(e) => setQuizId(e.target.value)}>
-          <option value="">Quiz zote</option>
+          <option value="">All Quizzes</option>
           {quizzes.map((q) => <option key={q.id} value={q.id}>{q.title}</option>)}
         </select>
-        {shown.length > 0 && <span className="muted">Wastani: <b>{avg}%</b> · majaribio {shown.length}</span>}
+        {shown.length > 0 && <span className="muted">Average: <b>{avg}%</b> · attempts: {shown.length}</span>}
       </div>
 
       <div className="card flush">
-        {loaded && shown.length === 0 && <p className="muted pad">Hakuna matokeo bado.</p>}
+        {loaded && shown.length === 0 && <p className="muted pad">No results yet.</p>}
         <ul className="list">
           {shown.map((r) => {
             const pct = Math.round((r.score / r.total) * 100)
@@ -80,7 +80,7 @@ export default function Results() {
                 <div>
                   <b>{isStaff ? r.profiles?.full_name : r.quizzes?.title}</b>
                   <small>
-                    {isStaff ? `${r.quizzes?.title} · ` : ''}{new Date(r.created_at).toLocaleDateString('sw-TZ')} · Bofya kuona majibu
+                    {isStaff ? `${r.quizzes?.title} · ` : ''}{new Date(r.created_at).toLocaleDateString('sw-TZ')} · Click to review answers
                   </small>
                 </div>
                 <span className={`score ${pct >= 50 ? 'pass' : 'fail'}`}>{r.score}/{r.total} · {pct}%</span>
@@ -95,13 +95,13 @@ export default function Results() {
           <div className="modal card" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '85vh', overflowY: 'auto' }}>
             <div className="row-between">
               <h3>{selected.quizzes?.title}</h3>
-              <button type="button" className="btn ghost sm" onClick={() => setSelected(null)}>Funga</button>
+              <button type="button" className="btn ghost sm" onClick={() => setSelected(null)}>Close</button>
             </div>
             <p className="muted">
               {isStaff && selected.profiles?.full_name ? `${selected.profiles.full_name} · ` : ''}
-              Alama: <b>{selected.score}/{selected.total}</b> ({Math.round((selected.score / selected.total) * 100)}%)
+              Score: <b>{selected.score}/{selected.total}</b> ({Math.round((selected.score / selected.total) * 100)}%)
             </p>
-            {loadingRev && <p className="muted">Inapakia masahihisho...</p>}
+            {loadingRev && <p className="muted">Loading review...</p>}
             {review.map((item, idx) => {
               const isRight = item.selected_index === item.correct_index
               return (
@@ -120,8 +120,8 @@ export default function Results() {
                       >
                         <span className="letter">{LETTERS[i]}</span>
                         <span>{o}</span>
-                        {i === item.correct_index && <small style={{ marginLeft: 'auto', fontWeight: 600 }}>✓ Sahihi</small>}
-                        {i === item.selected_index && !isRight && <small style={{ marginLeft: 'auto', color: '#dc2626' }}>✗ Ulichagua</small>}
+                        {i === item.correct_index && <small style={{ marginLeft: 'auto', fontWeight: 600 }}>✓ Correct</small>}
+                        {i === item.selected_index && !isRight && <small style={{ marginLeft: 'auto', color: '#dc2626' }}>✗ Your choice</small>}
                       </div>
                     ))}
                   </div>
@@ -134,3 +134,4 @@ export default function Results() {
     </>
   )
 }
+

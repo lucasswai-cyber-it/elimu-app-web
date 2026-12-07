@@ -1,18 +1,18 @@
 ﻿import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth.jsx'
 
-const roleLabel = { admin: 'Msimamizi', teacher: 'Mwalimu', student: 'Mwanafunzi' }
+const roleLabel = { admin: 'Admin', teacher: 'Instructor', student: 'Student' }
 
 export default function Layout() {
   const { profile, isStaff, signOut } = useAuth()
 
   const links = [
-    { to: '/', label: 'Nyumbani', end: true },
-    ...(isStaff ? [{ to: '/students', label: 'Wanafunzi' }, { to: '/classes', label: 'Madarasa' }] : []),
+    { to: '/', label: 'Dashboard', end: true },
+    ...(isStaff ? [{ to: '/students', label: 'Students' }, { to: '/classes', label: 'Classes' }] : []),
     { to: '/notes', label: 'Notes' },
     { to: '/quizzes', label: 'Quiz' },
     { to: '/results', label: 'Matokeo' },
-    { to: '/profile', label: 'Wasifu' },
+    { to: '/profile', label: 'Profile' },
   ]
 
   return (
@@ -26,7 +26,7 @@ export default function Layout() {
           <span>{profile.full_name || profile.email}</span>
           <small>{roleLabel[profile.role]}</small>
         </div>
-        <button className="btn ghost sm" onClick={signOut}>Toka</button>
+        <button className="btn ghost sm" onClick={signOut}>Log Out</button>
       </header>
 
       <nav className="sidenav" aria-label="Menyu kuu">
@@ -41,3 +41,4 @@ export default function Layout() {
     </div>
   )
 }
+

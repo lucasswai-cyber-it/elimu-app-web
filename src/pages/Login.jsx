@@ -38,7 +38,7 @@ export default function Login() {
         email: form.email.trim(),
         password: form.password,
       })
-      if (error) setMsg({ type: 'error', text: 'Barua pepe au nenosiri si sahihi.' })
+      if (error) setMsg({ type: 'error', text: 'Email au nenosiri si sahihi.' })
     } else {
       const { data, error } = await supabase.auth.signUp({
         email: form.email.trim(),
@@ -75,7 +75,7 @@ export default function Login() {
         {mode === 'register' && (
           <>
             <label>
-              Jina kamili
+              Full Name
               <input
                 required
                 placeholder="Mf. Amina Juma"
@@ -85,7 +85,7 @@ export default function Login() {
               />
             </label>
             <label>
-              Namba ya usajili
+              Registration Number
               <input
                 value={form.reg_no}
                 onChange={set('reg_no')}
@@ -119,7 +119,7 @@ export default function Login() {
         )}
 
         <label>
-          Barua pepe
+          Email
           <input
             type="email"
             required
@@ -130,7 +130,7 @@ export default function Login() {
           />
         </label>
         <label>
-          Nenosiri
+          Password
           <input
             type="password"
             required
@@ -161,3 +161,4 @@ export default function Login() {
     </div>
   )
 }
+

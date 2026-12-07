@@ -3,11 +3,11 @@ import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 
 const DEFAULT_SUBJECTS = [
-  'Somo la 1',
-  'Somo la 2',
-  'Somo la 3',
-  'Somo la 4',
-  'Somo la 5',
+  'Subject of 1',
+  'Subject of 2',
+  'Subject of 3',
+  'Subject of 4',
+  'Subject of 5',
 ]
 
 export default function NoteEditor() {
@@ -32,7 +32,7 @@ export default function NoteEditor() {
   async function save(e) {
     e.preventDefault()
     const { error } = await supabase.from('notes').update({
-      subject: note.subject.trim() || 'Somo la 1',
+      subject: note.subject.trim() || 'Subject of 1',
       title: note.title.trim(),
       summary: note.summary || '',
       content: note.content || '',
@@ -43,27 +43,27 @@ export default function NoteEditor() {
     flash(error ? error.message : 'Notes zimehifadhiwa!')
   }
 
-  if (!note) return <div className="center-note">Inapakia...</div>
+  if (!note) return <div className="center-note">Loading...</div>
 
   return (
     <>
       <div className="row-between">
-        <h2>Hariri Notes za Somo</h2>
+        <h2>Edit Notes za Subject</h2>
         <div className="tags">
           <Link className="btn ghost sm" to={`/notes/${id}`}>Hakiki</Link>
-          <Link to="/notes">Rudi</Link>
+          <Link to="/notes">Back</Link>
         </div>
       </div>
 
       <form className="card" onSubmit={save}>
         <div className="grid2">
-          <label>Somo (mf. Somo la 1 - 5 au jina la somo)
+          <label>Subject (mf. Subject of 1 - 5 au jina of somo)
             <input
               list="subjects-list"
               required
               value={note.subject || ''}
               onChange={(e) => setNote({ ...note, subject: e.target.value })}
-              placeholder="Mf. Somo la 1: Networking"
+              placeholder="Mf. Subject of 1: Networking"
             />
             <datalist id="subjects-list">
               {DEFAULT_SUBJECTS.map((s) => <option key={s} value={s} />)}
@@ -71,21 +71,21 @@ export default function NoteEditor() {
           </label>
           <label>Darasa
             <select value={note.class_id || ''} onChange={(e) => setNote({ ...note, class_id: e.target.value })}>
-              <option value="">Madarasa yote</option>
+              <option value="">All classes</option>
               {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
         </div>
 
-        <label>Kichwa cha Mada
+        <label>Title cha Mada
           <input required value={note.title} onChange={(e) => setNote({ ...note, title: e.target.value })} placeholder="Mf. Utangulizi wa Mifumo ya Kompyuta" />
         </label>
 
         <label>Muhtasari mfupi (si lazima)
-          <input value={note.summary || ''} onChange={(e) => setNote({ ...note, summary: e.target.value })} placeholder="Maelezo mafupi yatakayoonekana kwenye orodha" />
+          <input value={note.summary || ''} onChange={(e) => setNote({ ...note, summary: e.target.value })} placeholder="Description mafupi yatakayoonekana kwenye orodha" />
         </label>
 
-        <label>Maelezo ya Kina (In-depth Notes)
+        <label>Description ya Kina (In-depth Notes)
           <textarea
             rows="16"
             required
@@ -98,12 +98,12 @@ export default function NoteEditor() {
 
         <label className="check">
           <input type="checkbox" checked={note.published} onChange={(e) => setNote({ ...note, published: e.target.checked })} />
-          Imechapishwa (wanafunzi wanaweza kusoma)
+          Published (wanafunzi wanaweza kusoma)
         </label>
 
         <div className="actions">
           <span className="spacer" />
-          <button className="btn">Hifadhi Notes</button>
+          <button className="btn">Save Notes</button>
         </div>
       </form>
 
@@ -111,3 +111,4 @@ export default function NoteEditor() {
     </>
   )
 }
+

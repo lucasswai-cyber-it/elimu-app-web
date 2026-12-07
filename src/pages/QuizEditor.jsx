@@ -44,7 +44,7 @@ export default function QuizEditor() {
 
   async function addQuestion() {
     const { error } = await supabase.from('questions').insert({
-      quiz_id: id, text: 'Swali jipya', options: ['', '', '', ''], correct_index: 0, position: questions.length,
+      quiz_id: id, text: 'Question jipya', options: ['', '', '', ''], correct_index: 0, position: questions.length,
     })
     if (error) return flash(error.message)
     load()
@@ -56,47 +56,47 @@ export default function QuizEditor() {
   async function saveQuestion(q) {
     const opts = q.options.map((o) => o.trim())
     if (!q.text.trim() || opts.filter(Boolean).length < 2) return flash('Weka swali na angalau chaguo mbili.')
-    if (!opts[q.correct_index]) return flash('Jibu sahihi lazima liwe chaguo lenye maandishi.')
+    if (!opts[q.correct_index]) return flash('Correct Answer lazima liwe chaguo lenye maandishi.')
     const { error } = await supabase.from('questions').update({ text: q.text, options: opts, correct_index: q.correct_index }).eq('id', q.id)
-    flash(error ? error.message : 'Swali limehifadhiwa')
+    flash(error ? error.message : 'Question limehifadhiwa')
   }
 
   async function removeQuestion(q) {
-    if (!confirm('Futa swali hili?')) return
+    if (!confirm('Delete swali hili?')) return
     await supabase.from('questions').delete().eq('id', q.id)
     load()
   }
 
-  if (!quiz) return <div className="center-note">Inapakia...</div>
+  if (!quiz) return <div className="center-note">Loading...</div>
 
   return (
     <>
       <div className="row-between">
-        <h2>Hariri quiz</h2>
-        <Link to="/quizzes">Rudi</Link>
+        <h2>Edit quiz</h2>
+        <Link to="/quizzes">Back</Link>
       </div>
 
       <form className="card" onSubmit={saveQuiz}>
-        <label>Kichwa
+        <label>Title
           <input required value={quiz.title} onChange={(e) => setQuiz({ ...quiz, title: e.target.value })} />
         </label>
-        <label>Maelezo
+        <label>Description
           <textarea rows="2" value={quiz.description || ''} onChange={(e) => setQuiz({ ...quiz, description: e.target.value })} />
         </label>
         <div className="grid2">
           <label>Darasa
             <select value={quiz.class_id || ''} onChange={(e) => setQuiz({ ...quiz, class_id: e.target.value })}>
-              <option value="">Madarasa yote</option>
+              <option value="">All classes</option>
               {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
-          <label>Muda (dakika)
+          <label>Duration (minutes)
             <input type="number" min="1" value={quiz.duration_minutes} onChange={(e) => setQuiz({ ...quiz, duration_minutes: e.target.value })} />
           </label>
         </div>
         <label>Notes za kusoma kwanza kabla ya quiz (si lazima)
           <select value={quiz.note_id || ''} onChange={(e) => setQuiz({ ...quiz, note_id: e.target.value })}>
-            <option value="">-- Hakuna sharti la notes --</option>
+            <option value="">-- Hakuna sharti of notes --</option>
             {notes.map((n) => (
               <option key={n.id} value={n.id}>{n.subject}: {n.title}</option>
             ))}
@@ -104,37 +104,37 @@ export default function QuizEditor() {
         </label>
         <label className="check">
           <input type="checkbox" checked={quiz.published} onChange={(e) => setQuiz({ ...quiz, published: e.target.checked })} />
-          Imechapishwa (wanafunzi wanaweza kuiona)
+          Published (wanafunzi wanaweza kuiona)
         </label>
         <label className="check">
           <input type="checkbox" checked={quiz.allow_retake ?? true} onChange={(e) => setQuiz({ ...quiz, allow_retake: e.target.checked })} />
           Ruhusu wanafunzi kurudia quiz hii
         </label>
-        <div className="actions"><span className="spacer" /><button className="btn">Hifadhi quiz</button></div>
+        <div className="actions"><span className="spacer" /><button className="btn">Save quiz</button></div>
       </form>
 
       <div className="row-between">
         <h3>Maswali ({questions.length})</h3>
-        <button className="btn" onClick={addQuestion}>Ongeza swali</button>
+        <button className="btn" onClick={addQuestion}>Add Question</button>
       </div>
 
       {questions.map((q, n) => (
         <div className="card question" key={q.id}>
-          <label>Swali {n + 1}
+          <label>Question {n + 1}
             <textarea rows="2" value={q.text} onChange={(e) => patchQ(q.id, { text: e.target.value })} />
           </label>
           <p className="muted small">Chagua kitufe cha mviringo kwa jibu sahihi.</p>
           {q.options.map((o, i) => (
             <div className="opt-edit" key={i}>
-              <input type="radio" name={`c-${q.id}`} checked={q.correct_index === i} onChange={() => patchQ(q.id, { correct_index: i })} aria-label={`Jibu sahihi ni ${LETTERS[i]}`} />
+              <input type="radio" name={`c-${q.id}`} checked={q.correct_index === i} onChange={() => patchQ(q.id, { correct_index: i })} aria-label={`Correct Answer ni ${LETTERS[i]}`} />
               <span className="letter">{LETTERS[i]}</span>
-              <input value={o} onChange={(e) => patchOpt(q, i, e.target.value)} placeholder={`Chaguo ${LETTERS[i]}`} />
+              <input value={o} onChange={(e) => patchOpt(q, i, e.target.value)} placeholder={`Option ${LETTERS[i]}`} />
             </div>
           ))}
           <div className="actions">
-            <button className="btn danger sm" onClick={() => removeQuestion(q)}>Futa</button>
+            <button className="btn danger sm" onClick={() => removeQuestion(q)}>Delete</button>
             <span className="spacer" />
-            <button className="btn sm" onClick={() => saveQuestion(q)}>Hifadhi swali</button>
+            <button className="btn sm" onClick={() => saveQuestion(q)}>Save swali</button>
           </div>
         </div>
       ))}
@@ -143,3 +143,4 @@ export default function QuizEditor() {
     </>
   )
 }
+

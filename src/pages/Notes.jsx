@@ -34,7 +34,7 @@ export default function Notes() {
     const { data, error } = await supabase
       .from('notes')
       .insert({
-        subject: 'Somo la 1',
+        subject: 'Subject of 1',
         title: 'Mada mpya',
         content: '',
         created_by: profile.id,
@@ -51,7 +51,7 @@ export default function Notes() {
   }
 
   async function remove(n) {
-    if (!confirm(`Futa notes "${n.title}"?`)) return
+    if (!confirm(`Delete notes "${n.title}"?`)) return
     await supabase.from('notes').delete().eq('id', n.id)
     load()
   }
@@ -69,7 +69,7 @@ export default function Notes() {
       {subjects.length > 0 && (
         <div className="toolbar">
           <select value={subject} onChange={(e) => setSubject(e.target.value)}>
-            <option value="">Masomo yote ({notes.length})</option>
+            <option value="">All Subjects ({notes.length})</option>
             {subjects.map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
@@ -80,7 +80,7 @@ export default function Notes() {
       <div className="card flush">
         {shown.length === 0 && (
           <p className="muted pad">
-            {isStaff ? 'Bado hujaweka notes za masomo. Bonyeza "Ongeza Notes" kuanza.' : 'Hakuna notes zilizochapishwa kwa sasa.'}
+            {isStaff ? 'Bado hujaweka notes za masomo. Bonyeza "Ongeza Notes" kuanza.' : 'No notes available zilizochapishwa kwa sasa.'}
           </p>
         )}
         <ul className="list">
@@ -91,26 +91,26 @@ export default function Notes() {
                 <div>
                   <b>{n.title}</b>
                   <small>
-                    {n.subject} · {n.classes?.name || 'Madarasa yote'}
-                    {isStaff && (n.published ? ' · Imechapishwa' : ' · Rasimu')}
+                    {n.subject} · {n.classes?.name || 'All classes'}
+                    {isStaff && (n.published ? ' · Published' : ' · Draft')}
                   </small>
                   {n.summary && <small className="muted" style={{ display: 'block', marginTop: 2 }}>{n.summary}</small>}
                 </div>
                 <div className="tags">
                   {isStaff ? (
                     <>
-                      <Link className="btn ghost sm" to={`/notes/${n.id}`}>Soma</Link>
-                      <Link className="btn ghost sm" to={`/notes/${n.id}/edit`}>Hariri</Link>
+                      <Link className="btn ghost sm" to={`/notes/${n.id}`}>Read</Link>
+                      <Link className="btn ghost sm" to={`/notes/${n.id}/edit`}>Edit</Link>
                       <button className="btn ghost sm" onClick={() => togglePublish(n)}>
-                        {n.published ? 'Ficha' : 'Chapisha'}
+                        {n.published ? 'Unpublish' : 'Publish'}
                       </button>
-                      <button className="btn danger sm" onClick={() => remove(n)}>Futa</button>
+                      <button className="btn danger sm" onClick={() => remove(n)}>Delete</button>
                     </>
                   ) : (
                     <>
                       {isRead && <span className="tag">✓ Umesoma</span>}
                       <Link className="btn sm" to={`/notes/${n.id}`}>
-                        {isRead ? 'Soma tena' : 'Soma Notes'}
+                        {isRead ? 'Read tena' : 'Read Notes'}
                       </Link>
                     </>
                   )}
@@ -123,3 +123,4 @@ export default function Notes() {
     </>
   )
 }
+

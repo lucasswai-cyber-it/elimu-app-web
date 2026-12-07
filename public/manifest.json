@@ -1,7 +1,7 @@
 ﻿{
   "name": "Elimu App",
   "short_name": "Elimu",
-  "description": "Mfumo wa Kusoma Notes na Kufanya Quiz",
+  "description": "Study Notes and Online Quiz Learning Platform",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

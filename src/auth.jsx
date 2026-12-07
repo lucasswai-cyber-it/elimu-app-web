@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react'
+﻿import { createContext, useContext, useEffect, useState, useCallback } from 'react'
 import { supabase } from './supabaseClient'
 
 const AuthContext = createContext(null)
@@ -39,3 +39,4 @@ export function AuthProvider({ children }) {
   }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
+

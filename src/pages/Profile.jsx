@@ -28,16 +28,16 @@ export default function Profile() {
   async function changePw(e) {
     e.preventDefault()
     const { error } = await supabase.auth.updateUser({ password: pw })
-    setMsg(error ? { type: 'error', text: error.message } : { type: 'ok', text: 'Nenosiri limebadilishwa.' })
+    setMsg(error ? { type: 'error', text: error.message } : { type: 'ok', text: 'Password limebadilishwa.' })
     setPw('')
   }
 
   return (
     <>
-      <h2>Wasifu wangu</h2>
+      <h2>Profile wangu</h2>
       {myClasses.length > 0 && (
         <div className="card">
-          <b>Madarasa yangu: </b>
+          <b>Classes yangu: </b>
           <span className="tags">
             {myClasses.map((c) => <span className="tag" key={c.id}>{c.name}</span>)}
           </span>
@@ -45,19 +45,20 @@ export default function Profile() {
       )}
 
       <form className="card" onSubmit={save}>
-        <label>Barua pepe<input value={profile.email || ''} disabled /></label>
-        <label>Jina kamili<input required value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} /></label>
-        <label>Namba ya usajili<input value={f.reg_no} onChange={(e) => setF({ ...f, reg_no: e.target.value })} /></label>
-        <label>Simu<input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
-        <div className="actions"><span className="spacer" /><button className="btn">Hifadhi</button></div>
+        <label>Email<input value={profile.email || ''} disabled /></label>
+        <label>Full Name<input required value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} /></label>
+        <label>Registration Number<input value={f.reg_no} onChange={(e) => setF({ ...f, reg_no: e.target.value })} /></label>
+        <label>Phone<input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
+        <div className="actions"><span className="spacer" /><button className="btn">Save</button></div>
       </form>
 
       <form className="card" onSubmit={changePw}>
-        <h3>Badilisha nenosiri</h3>
-        <label>Nenosiri jipya<input type="password" minLength={6} required value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></label>
-        <div className="actions"><span className="spacer" /><button className="btn">Badilisha</button></div>
+        <h3>Change Password</h3>
+        <label>New Password<input type="password" minLength={6} required value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></label>
+        <div className="actions"><span className="spacer" /><button className="btn">Update</button></div>
       </form>
       {msg && <div className={`notice ${msg.type}`}>{msg.text}</div>}
     </>
   )
 }
+

@@ -21,7 +21,7 @@ export default function TakeQuiz() {
     async function load() {
       const { data: q } = await supabase.from('quizzes').select('*').eq('id', id).maybeSingle()
       const { data, error } = await supabase.rpc('get_quiz_questions', { p_quiz_id: id })
-      if (error || !q) return setErr('Quiz haipatikani au huna ruhusa.')
+      if (error || !q) return setErr('Quiz not found or access denied.')
       setQuiz(q)
       setQs(data || [])
       setLeft(q.duration_minutes * 60)
@@ -54,8 +54,8 @@ export default function TakeQuiz() {
     return () => clearTimeout(t)
   }, [left, result, submit])
 
-  if (err) return <div className="card"><div className="notice error">{err}</div><Link to="/quizzes">Rudi kwenye quiz</Link></div>
-  if (!quiz) return <div className="center-note">Inapakia...</div>
+  if (err) return <div className="card"><div className="notice error">{err}</div><Link to="/quizzes">Back to Quizzes</Link></div>
+  if (!quiz) return <div className="center-note">Loading...</div>
 
   if (result) {
     const pct = Math.round((result.score / result.total) * 100)
@@ -64,24 +64,24 @@ export default function TakeQuiz() {
         <div className="card result-card">
           <h2>{quiz.title}</h2>
           <div className={`big-score ${pct >= 50 ? 'pass' : 'fail'}`}>{result.score}<small>/{result.total}</small></div>
-          <p>{pct}% — {pct >= 50 ? 'Hongera, umefaulu!' : 'Jaribu tena, utaweza.'}</p>
+          <p>{pct}% — {pct >= 50 ? 'Congratulations, you passed!' : 'Keep practicing and try again.'}</p>
           <div className="actions center">
-            <Link className="btn ghost" to="/quizzes">Quiz nyingine</Link>
-            <Link className="btn" to="/results">Matokeo yangu</Link>
+            <Link className="btn ghost" to="/quizzes">Other Quizzes</Link>
+            <Link className="btn" to="/results">My Results</Link>
           </div>
         </div>
 
         {review.length > 0 && (
           <>
-            <h3>Masahihisho ya maswali</h3>
+            <h3>Question Review</h3>
             {review.map((item, idx) => {
               const isRight = item.selected_index === item.correct_index
               return (
                 <div className="card" key={item.question_id}>
                   <div className="row-between">
-                    <b>Swali {idx + 1}: {item.text}</b>
+                    <b>Question {idx + 1}: {item.text}</b>
                     <span className={`tag ${isRight ? '' : 'alt'}`}>
-                      {isRight ? 'Sahihi' : item.selected_index == null ? 'Hukujibu' : 'Umekosea'}
+                      {isRight ? 'Correct' : item.selected_index == null ? 'Unanswered' : 'Incorrect'}
                     </span>
                   </div>
                   <div className="options">
@@ -97,8 +97,8 @@ export default function TakeQuiz() {
                       >
                         <span className="letter">{LETTERS[i]}</span>
                         <span>{o}</span>
-                        {i === item.correct_index && <small style={{ marginLeft: 'auto', fontWeight: 600 }}>✓ Sahihi</small>}
-                        {i === item.selected_index && !isRight && <small style={{ marginLeft: 'auto', color: '#dc2626' }}>✗ Ulichagua</small>}
+                        {i === item.correct_index && <small style={{ marginLeft: 'auto', fontWeight: 600 }}>✓ Correct</small>}
+                        {i === item.selected_index && !isRight && <small style={{ marginLeft: 'auto', color: '#dc2626' }}>✗ Your choice</small>}
                       </div>
                     ))}
                   </div>
@@ -111,7 +111,7 @@ export default function TakeQuiz() {
     )
   }
 
-  if (qs.length === 0) return <div className="card"><p>Quiz hii bado haina maswali.</p><Link to="/quizzes">Rudi</Link></div>
+  if (qs.length === 0) return <div className="card"><p>This quiz has no questions yet.</p><Link to="/quizzes">Back</Link></div>
 
   const q = qs[step]
   const mm = String(Math.floor(left / 60)).padStart(2, '0')
@@ -123,7 +123,7 @@ export default function TakeQuiz() {
       <div className="take-head">
         <div>
           <b>{quiz.title}</b>
-          <small>Swali {step + 1} la {qs.length} · umejibu {answered}</small>
+          <small>Question {step + 1} of {qs.length} · answered {answered}</small>
         </div>
         <span className={`timer ${left < 60 ? 'low' : ''}`}>{mm}:{ss}</span>
       </div>
@@ -146,17 +146,18 @@ export default function TakeQuiz() {
       </div>
 
       <div className="actions">
-        <button className="btn ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>Nyuma</button>
+        <button className="btn ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>Previous</button>
         <span className="spacer" />
         {step < qs.length - 1 ? (
-          <button className="btn" onClick={() => setStep(step + 1)}>Endelea</button>
+          <button className="btn" onClick={() => setStep(step + 1)}>Next</button>
         ) : (
           <button className="btn" disabled={busy} onClick={() => {
-            if (answered < qs.length && !confirm(`Hujajibu maswali ${qs.length - answered}. Wasilisha hivyo hivyo?`)) return
+            if (answered < qs.length && !confirm(`Hujajibu maswali ${qs.length - answered}. Submit hivyo hivyo?`)) return
             submit()
-          }}>{busy ? 'Inawasilisha...' : 'Wasilisha'}</button>
+          }}>{busy ? 'Submitting...' : 'Submit'}</button>
         )}
       </div>
     </div>
   )
 }
+

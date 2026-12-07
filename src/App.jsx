@@ -19,11 +19,9 @@ function NotConfigured() {
   return (
     <div className="auth-wrap">
       <div className="card">
-        <h2>Supabase haijawekwa</h2>
+        <h2>Supabase Not Configured</h2>
         <p>
-          Tengeneza faili <code>.env</code> kwenye folda kuu ya mradi (nakili kutoka <code>.env.example</code>) kisha
-          weka <code>VITE_SUPABASE_URL</code> na <code>VITE_SUPABASE_ANON_KEY</code>. Baada ya hapo anzisha upya
-          <code> npm run dev</code>.
+          Create a <code>.env</code> file in the project root (copy from <code>.env.example</code>), add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code>, then restart <code>npm run dev</code>.
         </p>
       </div>
     </div>
@@ -32,9 +30,9 @@ function NotConfigured() {
 
 function Protected({ children, staffOnly }) {
   const { session, profile, loading, isStaff } = useAuth()
-  if (loading) return <div className="center-note">Inapakia...</div>
+  if (loading) return <div className="center-note">Loading...</div>
   if (!session) return <Navigate to="/login" replace />
-  if (!profile) return <div className="center-note">Inapakia wasifu...</div>
+  if (!profile) return <div className="center-note">Loading profile...</div>
   if (staffOnly && !isStaff) return <Navigate to="/" replace />
   return children
 }
@@ -61,3 +59,4 @@ export default function App() {
     </Routes>
   )
 }
+

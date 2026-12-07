@@ -20,7 +20,7 @@ export default function Dashboard() {
           count(supabase.from('attempts').select('*', { count: 'exact', head: true })),
         ])
         setStats([
-          ['Wanafunzi', students], ['Madarasa', classes], ['Notes', notes], ['Quiz', quizzes], ['Majaribio', attempts],
+          ['Students', students], ['Classes', classes], ['Notes', notes], ['Quiz', quizzes], ['Majaribio', attempts],
         ])
       } else {
         const [notesOpen, notesRead, open, done] = await Promise.all([
@@ -45,7 +45,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <h2>Karibu, {profile.full_name?.split(' ')[0] || 'rafiki'}</h2>
+      <h2>Welcome, {profile.full_name?.split(' ')[0] || 'rafiki'}</h2>
       <div className="stats">
         {(stats || []).map(([label, n]) => (
           <div className="stat" key={label}><b>{n}</b><span>{label}</span></div>
@@ -59,7 +59,7 @@ export default function Dashboard() {
         </div>
         {recent.length === 0 && (
           <p className="muted">
-            Bado hakuna majaribio. {!isStaff && <><Link to="/notes">Soma Notes</Link> au <Link to="/quizzes">Anza quiz</Link></>}
+            Bado hakuna majaribio. {!isStaff && <><Link to="/notes">Read Notes</Link> au <Link to="/quizzes">Start quiz</Link></>}
           </p>
         )}
         <ul className="list">
@@ -77,3 +77,4 @@ export default function Dashboard() {
     </>
   )
 }
+

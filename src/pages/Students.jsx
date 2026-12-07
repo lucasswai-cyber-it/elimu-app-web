@@ -1,8 +1,8 @@
-import { useEffect, useState, useCallback } from 'react'
+﻿import { useEffect, useState, useCallback } from 'react'
 import { supabase } from '../supabaseClient'
 import { useAuth } from '../auth.jsx'
 
-const roleLabel = { admin: 'Msimamizi', teacher: 'Mwalimu', student: 'Mwanafunzi' }
+const roleLabel = { admin: 'Admin', teacher: 'Instructor', student: 'Student' }
 
 export default function Students() {
   const { isAdmin, profile: me } = useAuth()
@@ -55,7 +55,7 @@ export default function Students() {
   }
 
   async function remove() {
-    if (!confirm(`Futa ${edit.full_name}? Matokeo yake yote yatafutwa pia.`)) return
+    if (!confirm(`Delete ${edit.full_name}? Matokeo yake yote yatafutwa pia.`)) return
     const { error } = await supabase.from('profiles').delete().eq('id', edit.id)
     if (error) return setErr(error.message)
     setEdit(null)
@@ -67,26 +67,26 @@ export default function Students() {
 
   return (
     <>
-      <h2>Wanafunzi</h2>
-      <p className="muted">Wanafunzi hujisajili wenyewe kwenye ukurasa wa kuingia. Hapa unahariri taarifa zao na kuwaweka kwenye madarasa.</p>
+      <h2>Students</h2>
+      <p className="muted">Students register themselves on the login page. Manage their details and class enrollments here.</p>
 
       <div className="toolbar">
-        <input placeholder="Tafuta jina, barua pepe au namba..." value={q} onChange={(e) => setQ(e.target.value)} />
+        <input placeholder="Search by name, email, or reg number..." value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option value="student">Wanafunzi</option>
-          <option value="teacher">Walimu</option>
-          <option value="admin">Wasimamizi</option>
-          <option value="all">Wote</option>
+          <option value="student">Students</option>
+          <option value="teacher">Instructors</option>
+          <option value="admin">Admins</option>
+          <option value="all">All</option>
         </select>
       </div>
 
       <div className="card flush">
-        {shown.length === 0 && <p className="muted pad">Hakuna aliyepatikana.</p>}
+        {shown.length === 0 && <p className="muted pad">No users found.</p>}
         <ul className="list">
           {shown.map((p) => (
             <li key={p.id} className="clickable" onClick={() => open(p)}>
               <div>
-                <b>{p.full_name || '(bila jina)'}</b>
+                <b>{p.full_name || '(no name)'}</b>
                 <small>{p.email}{p.reg_no ? ` · ${p.reg_no}` : ''}</small>
               </div>
               <div className="tags">
@@ -103,28 +103,28 @@ export default function Students() {
       {edit && (
         <div className="modal-bg" onClick={() => setEdit(null)}>
           <form className="modal card" onClick={(e) => e.stopPropagation()} onSubmit={save}>
-            <h3>Hariri mtumiaji</h3>
-            <label>Jina kamili
+            <h3>Edit mtumiaji</h3>
+            <label>Full Name
               <input required value={edit.full_name || ''} onChange={(e) => setEdit({ ...edit, full_name: e.target.value })} />
             </label>
-            <label>Namba ya usajili
+            <label>Registration Number
               <input value={edit.reg_no || ''} onChange={(e) => setEdit({ ...edit, reg_no: e.target.value })} />
             </label>
-            <label>Simu
+            <label>Phone
               <input value={edit.phone || ''} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} />
             </label>
             {isAdmin && (
-              <label>Wadhifa
+              <label>Role
                 <select value={edit.role} onChange={(e) => setEdit({ ...edit, role: e.target.value })}>
-                  <option value="student">Mwanafunzi</option>
-                  <option value="teacher">Mwalimu</option>
-                  <option value="admin">Msimamizi</option>
+                  <option value="student">Student</option>
+                  <option value="teacher">Instructor</option>
+                  <option value="admin">Admin</option>
                 </select>
               </label>
             )}
             <fieldset>
-              <legend>Madarasa</legend>
-              {classes.length === 0 && <p className="muted">Tengeneza darasa kwanza kwenye ukurasa wa Madarasa.</p>}
+              <legend>Classes</legend>
+              {classes.length === 0 && <p className="muted">Tengeneza darasa kwanza kwenye ukurasa wa Classes.</p>}
               {classes.map((c) => (
                 <label className="check" key={c.id}>
                   <input type="checkbox" checked={edit.class_ids.includes(c.id)} onChange={() => toggleClass(c.id)} />
@@ -134,10 +134,10 @@ export default function Students() {
             </fieldset>
             {err && <div className="notice error">{err}</div>}
             <div className="actions">
-              {isAdmin && edit.id !== me.id && <button type="button" className="btn danger" onClick={remove}>Futa</button>}
+              {isAdmin && edit.id !== me.id && <button type="button" className="btn danger" onClick={remove}>Delete</button>}
               <span className="spacer" />
-              <button type="button" className="btn ghost" onClick={() => setEdit(null)}>Ghairi</button>
-              <button className="btn">Hifadhi</button>
+              <button type="button" className="btn ghost" onClick={() => setEdit(null)}>Cancel</button>
+              <button className="btn">Save</button>
             </div>
           </form>
         </div>
@@ -145,3 +145,4 @@ export default function Students() {
     </>
   )
 }
+

@@ -62,7 +62,7 @@ export default function Quizzes() {
   async function create() {
     const { data, error } = await supabase
       .from('quizzes')
-      .insert({ title: 'Quiz mpya', created_by: profile.id })
+      .insert({ title: 'New Quiz', created_by: profile.id })
       .select()
       .single()
     if (!error) nav(`/quizzes/${data.id}/edit`)
@@ -75,7 +75,7 @@ export default function Quizzes() {
   }
 
   async function remove(qz) {
-    if (!confirm(`Futa quiz "${qz.title}" pamoja na maswali na matokeo yake?`)) return
+    if (!confirm(`Delete quiz "${qz.title}" along with all its questions and results?`)) return
     await supabase.from('quizzes').delete().eq('id', qz.id)
     load()
   }
@@ -84,15 +84,15 @@ export default function Quizzes() {
     <>
       <div className="row-between">
         <h2>Quiz ({quizzes.length})</h2>
-        {isStaff && <button className="btn" onClick={create}>Tengeneza quiz</button>}
+        {isStaff && <button className="btn" onClick={create}>Create Quiz</button>}
       </div>
 
-      {err && <div className="notice error" style={{ marginBottom: '1rem' }}>Hitilafu: {err}</div>}
+      {err && <div className="notice error" style={{ marginBottom: '1rem' }}>Error: {err}</div>}
 
       <div className="card flush">
-        {loading && <p className="muted pad">Inapakia quiz...</p>}
+        {loading && <p className="muted pad">Loading quizzes...</p>}
         {!loading && quizzes.length === 0 && (
-          <p className="muted pad">{isStaff ? 'Bado hujatengeneza quiz.' : 'Hakuna quiz kwa sasa.'}</p>
+          <p className="muted pad">{isStaff ? 'You have not created any quizzes yet.' : 'No quizzes available right now.'}</p>
         )}
         <ul className="list">
           {quizzes.map((qz) => {
@@ -105,18 +105,18 @@ export default function Quizzes() {
                 <div>
                   <b>{qz.title}</b>
                   <small>
-                    {qz.classes?.name || 'Madarasa yote'} · dakika {qz.duration_minutes}
-                    {linkedNote ? ` · Somo: ${linkedNote.title}` : ''}
-                    {qz.allow_retake === false ? ' · Jaribio moja' : ''}
-                    {isStaff && (qz.published ? ' · Imechapishwa' : ' · Rasimu')}
+                    {qz.classes?.name || 'All classes'} · min {qz.duration_minutes}
+                    {linkedNote ? ` · Module: ${linkedNote.title}` : ''}
+                    {qz.allow_retake === false ? ' · Single attempt' : ''}
+                    {isStaff && (qz.published ? ' · Published' : ' · Draft')}
                   </small>
                 </div>
                 <div className="tags">
                   {isStaff ? (
                     <>
-                      <Link className="btn ghost sm" to={`/quizzes/${qz.id}/edit`}>Hariri</Link>
-                      <button className="btn ghost sm" onClick={() => togglePublish(qz)}>{qz.published ? 'Ficha' : 'Chapisha'}</button>
-                      <button className="btn danger sm" onClick={() => remove(qz)}>Futa</button>
+                      <Link className="btn ghost sm" to={`/quizzes/${qz.id}/edit`}>Edit</Link>
+                      <button className="btn ghost sm" onClick={() => togglePublish(qz)}>{qz.published ? 'Unpublish' : 'Publish'}</button>
+                      <button className="btn danger sm" onClick={() => remove(qz)}>Delete</button>
                     </>
                   ) : (
                     <>
@@ -126,11 +126,11 @@ export default function Quizzes() {
                         </span>
                       )}
                       {locked ? (
-                        <span className="tag">Imekamilika</span>
+                        <span className="tag">Completed</span>
                       ) : needsNote ? (
-                        <Link className="btn ghost sm" to={`/notes/${qz.note_id}`}>Soma Notes Kwanza</Link>
+                        <Link className="btn ghost sm" to={`/notes/${qz.note_id}`}>Read Notes First</Link>
                       ) : (
-                        <Link className="btn sm" to={`/quizzes/${qz.id}/take`}>{attempt ? 'Rudia' : 'Anza'}</Link>
+                        <Link className="btn sm" to={`/quizzes/${qz.id}/take`}>{attempt ? 'Backa' : 'Start'}</Link>
                       )}
                     </>
                   )}
@@ -143,3 +143,4 @@ export default function Quizzes() {
     </>
   )
 }
+
