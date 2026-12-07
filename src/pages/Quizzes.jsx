@@ -7,15 +7,36 @@ export default function Quizzes() {
   const { isStaff, profile } = useAuth()
   const nav = useNavigate()
   const [quizzes, setQuizzes] = useState([])
+  const [notesMap, setNotesMap] = useState({})
   const [done, setDone] = useState({})
   const [readIds, setReadIds] = useState(new Set())
+  const [err, setErr] = useState('')
+  const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
-    const { data } = await supabase
+    setLoading(true)
+    setErr('')
+    const { data, error } = await supabase
       .from('quizzes')
-      .select('*, classes(name), notes(id, title, subject)')
+      .select('*, classes(name)')
       .order('created_at', { ascending: false })
+
+    if (error) {
+      setErr(error.message)
+      setQuizzes([])
+      setLoading(false)
+      return
+    }
     setQuizzes(data || [])
+
+    // Vuta notes kando ili isizuie quiz kuonekana hata kama notes bado hazijawekwa
+    const { data: notesData } = await supabase.from('notes').select('id, title, subject')
+    if (notesData) {
+      const nm = {}
+      notesData.forEach((n) => { nm[n.id] = n })
+      setNotesMap(nm)
+    }
+
     if (!isStaff) {
       const [{ data: at }, { data: reads }] = await Promise.all([
         supabase
@@ -33,7 +54,9 @@ export default function Quizzes() {
       setDone(m)
       setReadIds(new Set((reads || []).map((r) => r.note_id)))
     }
+    setLoading(false)
   }, [isStaff, profile.id])
+
   useEffect(() => { load() }, [load])
 
   async function create() {
@@ -60,16 +83,22 @@ export default function Quizzes() {
   return (
     <>
       <div className="row-between">
-        <h2>Quiz</h2>
+        <h2>Quiz ({quizzes.length})</h2>
         {isStaff && <button className="btn" onClick={create}>Tengeneza quiz</button>}
       </div>
 
+      {err && <div className="notice error" style={{ marginBottom: '1rem' }}>Hitilafu: {err}</div>}
+
       <div className="card flush">
-        {quizzes.length === 0 && <p className="muted pad">{isStaff ? 'Bado hujatengeneza quiz.' : 'Hakuna quiz kwa sasa.'}</p>}
+        {loading && <p className="muted pad">Inapakia quiz...</p>}
+        {!loading && quizzes.length === 0 && (
+          <p className="muted pad">{isStaff ? 'Bado hujatengeneza quiz.' : 'Hakuna quiz kwa sasa.'}</p>
+        )}
         <ul className="list">
           {quizzes.map((qz) => {
             const attempt = done[qz.id]
             const locked = !isStaff && attempt && qz.allow_retake === false
+            const linkedNote = qz.note_id ? notesMap[qz.note_id] : null
             const needsNote = !isStaff && qz.note_id && !readIds.has(qz.note_id)
             return (
               <li key={qz.id}>
@@ -77,7 +106,7 @@ export default function Quizzes() {
                   <b>{qz.title}</b>
                   <small>
                     {qz.classes?.name || 'Madarasa yote'} · dakika {qz.duration_minutes}
-                    {qz.notes ? ` · Somo: ${qz.notes.title}` : ''}
+                    {linkedNote ? ` · Somo: ${linkedNote.title}` : ''}
                     {qz.allow_retake === false ? ' · Jaribio moja' : ''}
                     {isStaff && (qz.published ? ' · Imechapishwa' : ' · Rasimu')}
                   </small>
