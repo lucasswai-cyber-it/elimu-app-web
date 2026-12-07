@@ -1,5 +1,5 @@
--- =====================================================================
--- ELIMU - Schema ya Supabase
+﻿-- =====================================================================
+-- ELIMU - Schema ya Supabase (Iliyoboreshwa)
 -- Endesha faili hili lote kwenye: Supabase Dashboard -> SQL Editor -> New query -> Run
 -- Ni salama kuliendesha mara ya pili (halifuti data).
 -- =====================================================================
@@ -37,9 +37,13 @@ create table if not exists public.quizzes (
   class_id uuid references public.classes(id) on delete set null,
   duration_minutes int not null default 10,
   published boolean not null default false,
+  allow_retake boolean not null default true,
   created_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now()
 );
+
+-- Ongeza safu ya allow_retake kama jedwali la quizzes lilishakuwepo
+alter table public.quizzes add column if not exists allow_retake boolean not null default true;
 
 create table if not exists public.questions (
   id uuid primary key default gen_random_uuid(),
@@ -96,17 +100,39 @@ $$;
 
 -- ---------- PROFILE OTOMATIKI MTU ANAPOJISAJILI ----------
 -- Mtu wa KWANZA kujisajili anakuwa admin. Wengine wote ni student.
+-- Akichagua darasa wakati wa kujisajili, anaingizwa moja kwa moja kwenye darasa hilo.
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_class_id uuid;
+  v_role text;
 begin
-  insert into public.profiles (id, full_name, email, reg_no, role)
+  v_role := case when not exists (select 1 from public.profiles) then 'admin' else 'student' end;
+
+  insert into public.profiles (id, full_name, email, reg_no, phone, role)
   values (
     new.id,
     coalesce(new.raw_user_meta_data->>'full_name', ''),
     new.email,
-    new.raw_user_meta_data->>'reg_no',
-    case when not exists (select 1 from public.profiles) then 'admin' else 'student' end
+    nullif(trim(coalesce(new.raw_user_meta_data->>'reg_no', '')), ''),
+    nullif(trim(coalesce(new.raw_user_meta_data->>'phone', '')), ''),
+    v_role
   );
+
+  begin
+    if coalesce(new.raw_user_meta_data->>'class_id', '') <> '' then
+      v_class_id := (new.raw_user_meta_data->>'class_id')::uuid;
+      if exists (select 1 from public.classes where id = v_class_id) then
+        insert into public.enrollments (class_id, student_id)
+        values (v_class_id, new.id)
+        on conflict do nothing;
+      end if;
+    end if;
+  exception when others then
+    -- Usizuie usajili kama class_id si sahihi
+    null;
+  end;
+
   return new;
 end;
 $$;
@@ -132,13 +158,12 @@ create policy "profiles_select" on public.profiles for select to authenticated
 drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_update_own" on public.profiles for update to authenticated
   using (id = auth.uid())
-  with check (id = auth.uid() and role = public.my_role());   -- hawezi kujipandisha cheo
+  with check (id = auth.uid() and role = public.my_role());
 
 drop policy if exists "profiles_update_admin" on public.profiles;
 create policy "profiles_update_admin" on public.profiles for update to authenticated
   using (public.is_admin()) with check (public.is_admin());
 
--- mwalimu anaweza kuhariri taarifa za wanafunzi (si wadhifa wao)
 drop policy if exists "profiles_update_teacher" on public.profiles;
 create policy "profiles_update_teacher" on public.profiles for update to authenticated
   using (public.my_role() = 'teacher' and role = 'student')
@@ -148,9 +173,9 @@ drop policy if exists "profiles_delete_admin" on public.profiles;
 create policy "profiles_delete_admin" on public.profiles for delete to authenticated
   using (public.is_admin());
 
--- classes
+-- classes: ruhusu hata wanaojisajili (anon) kuona orodha ya madarasa
 drop policy if exists "classes_select" on public.classes;
-create policy "classes_select" on public.classes for select to authenticated using (true);
+create policy "classes_select" on public.classes for select to anon, authenticated using (true);
 drop policy if exists "classes_write" on public.classes;
 create policy "classes_write" on public.classes for all to authenticated
   using (public.is_staff()) with check (public.is_staff());
@@ -171,12 +196,12 @@ drop policy if exists "quizzes_write" on public.quizzes;
 create policy "quizzes_write" on public.quizzes for all to authenticated
   using (public.is_staff()) with check (public.is_staff());
 
--- questions: WAFANYAKAZI TU (wanafunzi hawaoni majibu sahihi)
+-- questions: WAFANYAKAZI TU (wanafunzi hawaoni majibu sahihi kabla ya kumaliza)
 drop policy if exists "questions_staff" on public.questions;
 create policy "questions_staff" on public.questions for all to authenticated
   using (public.is_staff()) with check (public.is_staff());
 
--- attempts: kusoma tu (kuandika kunapitia submit_attempt)
+-- attempts
 drop policy if exists "attempts_select" on public.attempts;
 create policy "attempts_select" on public.attempts for select to authenticated
   using (student_id = auth.uid() or public.is_staff());
@@ -207,9 +232,17 @@ declare
   v_total int;
   v_score int;
   v_id uuid;
+  v_allow_retake boolean;
 begin
   if not public.can_access_quiz(p_quiz_id) then
     raise exception 'Huna ruhusa ya quiz hii';
+  end if;
+
+  select allow_retake into v_allow_retake from public.quizzes where id = p_quiz_id;
+  if not coalesce(v_allow_retake, true) then
+    if exists (select 1 from public.attempts where quiz_id = p_quiz_id and student_id = auth.uid()) then
+      raise exception 'Tayari umeshafanya quiz hii. Hairuhusiwi kurudia.';
+    end if;
   end if;
 
   select count(*),
@@ -230,5 +263,49 @@ begin
 end;
 $$;
 
+-- ---------- RPC: masahihisho ya jaribio baada ya mwanafunzi kumaliza ----------
+create or replace function public.get_attempt_review(p_attempt_id uuid)
+returns table (
+  question_id uuid,
+  text text,
+  options jsonb,
+  selected_index int,
+  correct_index int,
+  "position" int
+)
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_quiz_id uuid;
+  v_student_id uuid;
+  v_answers jsonb;
+begin
+  select a.quiz_id, a.student_id, a.answers
+    into v_quiz_id, v_student_id, v_answers
+  from public.attempts a
+  where a.id = p_attempt_id;
+
+  if v_quiz_id is null then
+    raise exception 'Jaribio halijapatikana';
+  end if;
+
+  if not (v_student_id = auth.uid() or public.is_staff()) then
+    raise exception 'Huna ruhusa ya kuona masahihisho haya';
+  end if;
+
+  return query
+    select
+      q.id as question_id,
+      q.text,
+      q.options,
+      (v_answers ->> q.id::text)::int as selected_index,
+      q.correct_index,
+      q.position
+    from public.questions q
+    where q.quiz_id = v_quiz_id
+    order by q.position, q.id;
+end;
+$$;
+
 grant execute on function public.get_quiz_questions(uuid) to authenticated;
 grant execute on function public.submit_attempt(uuid, jsonb) to authenticated;
+grant execute on function public.get_attempt_review(uuid) to authenticated;

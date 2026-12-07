@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react'
+﻿import { useEffect, useRef, useState, useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 
@@ -11,6 +11,7 @@ export default function TakeQuiz() {
   const [answers, setAnswers] = useState({})
   const [step, setStep] = useState(0)
   const [result, setResult] = useState(null)
+  const [review, setReview] = useState([])
   const [left, setLeft] = useState(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -33,12 +34,19 @@ export default function TakeQuiz() {
     submitted.current = true
     setBusy(true)
     const { data, error } = await supabase.rpc('submit_attempt', { p_quiz_id: id, p_answers: answers })
-    setBusy(false)
-    if (error) { submitted.current = false; return setErr(error.message) }
+    if (error) {
+      submitted.current = false
+      setBusy(false)
+      return setErr(error.message)
+    }
     setResult(data)
+    if (data?.attempt_id) {
+      const { data: rev } = await supabase.rpc('get_attempt_review', { p_attempt_id: data.attempt_id })
+      setReview(rev || [])
+    }
+    setBusy(false)
   }, [id, answers])
 
-  // Kipima muda
   useEffect(() => {
     if (left === null || result) return
     if (left <= 0) { submit(); return }
@@ -52,15 +60,54 @@ export default function TakeQuiz() {
   if (result) {
     const pct = Math.round((result.score / result.total) * 100)
     return (
-      <div className="card result-card">
-        <h2>{quiz.title}</h2>
-        <div className={`big-score ${pct >= 50 ? 'pass' : 'fail'}`}>{result.score}<small>/{result.total}</small></div>
-        <p>{pct}% — {pct >= 50 ? 'Hongera, umefaulu!' : 'Jaribu tena, utaweza.'}</p>
-        <div className="actions center">
-          <Link className="btn ghost" to="/quizzes">Quiz nyingine</Link>
-          <Link className="btn" to="/results">Matokeo yangu</Link>
+      <>
+        <div className="card result-card">
+          <h2>{quiz.title}</h2>
+          <div className={`big-score ${pct >= 50 ? 'pass' : 'fail'}`}>{result.score}<small>/{result.total}</small></div>
+          <p>{pct}% — {pct >= 50 ? 'Hongera, umefaulu!' : 'Jaribu tena, utaweza.'}</p>
+          <div className="actions center">
+            <Link className="btn ghost" to="/quizzes">Quiz nyingine</Link>
+            <Link className="btn" to="/results">Matokeo yangu</Link>
+          </div>
         </div>
-      </div>
+
+        {review.length > 0 && (
+          <>
+            <h3>Masahihisho ya maswali</h3>
+            {review.map((item, idx) => {
+              const isRight = item.selected_index === item.correct_index
+              return (
+                <div className="card" key={item.question_id}>
+                  <div className="row-between">
+                    <b>Swali {idx + 1}: {item.text}</b>
+                    <span className={`tag ${isRight ? '' : 'alt'}`}>
+                      {isRight ? 'Sahihi' : item.selected_index == null ? 'Hukujibu' : 'Umekosea'}
+                    </span>
+                  </div>
+                  <div className="options">
+                    {item.options.map((o, i) => o && (
+                      <div
+                        key={i}
+                        className={`option ${i === item.correct_index ? 'picked' : ''}`}
+                        style={
+                          i === item.selected_index && !isRight
+                            ? { borderColor: '#dc2626', background: '#fef2f2' }
+                            : undefined
+                        }
+                      >
+                        <span className="letter">{LETTERS[i]}</span>
+                        <span>{o}</span>
+                        {i === item.correct_index && <small style={{ marginLeft: 'auto', fontWeight: 600 }}>✓ Sahihi</small>}
+                        {i === item.selected_index && !isRight && <small style={{ marginLeft: 'auto', color: '#dc2626' }}>✗ Ulichagua</small>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
+          </>
+        )}
+      </>
     )
   }
 

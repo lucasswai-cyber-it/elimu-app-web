@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+﻿import { useEffect, useState, useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 
@@ -33,6 +33,7 @@ export default function QuizEditor() {
       class_id: quiz.class_id || null,
       duration_minutes: Number(quiz.duration_minutes) || 10,
       published: quiz.published,
+      allow_retake: quiz.allow_retake ?? true,
     }).eq('id', id)
     flash(error ? error.message : 'Imehifadhiwa')
   }
@@ -92,6 +93,10 @@ export default function QuizEditor() {
         <label className="check">
           <input type="checkbox" checked={quiz.published} onChange={(e) => setQuiz({ ...quiz, published: e.target.checked })} />
           Imechapishwa (wanafunzi wanaweza kuiona)
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={quiz.allow_retake ?? true} onChange={(e) => setQuiz({ ...quiz, allow_retake: e.target.checked })} />
+          Ruhusu wanafunzi kurudia quiz hii
         </label>
         <div className="actions"><span className="spacer" /><button className="btn">Hifadhi quiz</button></div>
       </form>

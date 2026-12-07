@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+﻿import { useEffect, useState, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 import { useAuth } from '../auth.jsx'
@@ -13,9 +13,13 @@ export default function Quizzes() {
     const { data } = await supabase.from('quizzes').select('*, classes(name)').order('created_at', { ascending: false })
     setQuizzes(data || [])
     if (!isStaff) {
-      const { data: at } = await supabase.from('attempts').select('quiz_id, score, total').eq('student_id', profile.id)
+      const { data: at } = await supabase
+        .from('attempts')
+        .select('quiz_id, score, total')
+        .eq('student_id', profile.id)
+        .order('created_at', { ascending: false })
       const m = {}
-      ;(at || []).forEach((a) => { m[a.quiz_id] = a })
+      ;(at || []).forEach((a) => { if (!m[a.quiz_id]) m[a.quiz_id] = a })
       setDone(m)
     }
   }, [isStaff, profile.id])
@@ -52,31 +56,44 @@ export default function Quizzes() {
       <div className="card flush">
         {quizzes.length === 0 && <p className="muted pad">{isStaff ? 'Bado hujatengeneza quiz.' : 'Hakuna quiz kwa sasa.'}</p>}
         <ul className="list">
-          {quizzes.map((qz) => (
-            <li key={qz.id}>
-              <div>
-                <b>{qz.title}</b>
-                <small>
-                  {qz.classes?.name || 'Madarasa yote'} · dakika {qz.duration_minutes}
-                  {isStaff && (qz.published ? ' · Imechapishwa' : ' · Rasimu')}
-                </small>
-              </div>
-              <div className="tags">
-                {isStaff ? (
-                  <>
-                    <Link className="btn ghost sm" to={`/quizzes/${qz.id}/edit`}>Hariri</Link>
-                    <button className="btn ghost sm" onClick={() => togglePublish(qz)}>{qz.published ? 'Ficha' : 'Chapisha'}</button>
-                    <button className="btn danger sm" onClick={() => remove(qz)}>Futa</button>
-                  </>
-                ) : (
-                  <>
-                    {done[qz.id] && <span className="score">{done[qz.id].score}/{done[qz.id].total}</span>}
-                    <Link className="btn sm" to={`/quizzes/${qz.id}/take`}>{done[qz.id] ? 'Rudia' : 'Anza'}</Link>
-                  </>
-                )}
-              </div>
-            </li>
-          ))}
+          {quizzes.map((qz) => {
+            const attempt = done[qz.id]
+            const locked = !isStaff && attempt && qz.allow_retake === false
+            return (
+              <li key={qz.id}>
+                <div>
+                  <b>{qz.title}</b>
+                  <small>
+                    {qz.classes?.name || 'Madarasa yote'} · dakika {qz.duration_minutes}
+                    {qz.allow_retake === false ? ' · Jaribio moja' : ''}
+                    {isStaff && (qz.published ? ' · Imechapishwa' : ' · Rasimu')}
+                  </small>
+                </div>
+                <div className="tags">
+                  {isStaff ? (
+                    <>
+                      <Link className="btn ghost sm" to={`/quizzes/${qz.id}/edit`}>Hariri</Link>
+                      <button className="btn ghost sm" onClick={() => togglePublish(qz)}>{qz.published ? 'Ficha' : 'Chapisha'}</button>
+                      <button className="btn danger sm" onClick={() => remove(qz)}>Futa</button>
+                    </>
+                  ) : (
+                    <>
+                      {attempt && (
+                        <span className={`score ${attempt.score / attempt.total >= 0.5 ? 'pass' : 'fail'}`}>
+                          {attempt.score}/{attempt.total}
+                        </span>
+                      )}
+                      {locked ? (
+                        <span className="tag">Imekamilika</span>
+                      ) : (
+                        <Link className="btn sm" to={`/quizzes/${qz.id}/take`}>{attempt ? 'Rudia' : 'Anza'}</Link>
+                      )}
+                    </>
+                  )}
+                </div>
+              </li>
+            )
+          })}
         </ul>
       </div>
     </>

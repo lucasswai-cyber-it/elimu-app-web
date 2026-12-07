@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { useAuth } from '../auth.jsx'
+
+const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 
 export default function Results() {
   const { isStaff, profile } = useAuth()
@@ -8,6 +10,9 @@ export default function Results() {
   const [quizzes, setQuizzes] = useState([])
   const [quizId, setQuizId] = useState('')
   const [loaded, setLoaded] = useState(false)
+  const [selected, setSelected] = useState(null)
+  const [review, setReview] = useState([])
+  const [loadingRev, setLoadingRev] = useState(false)
 
   useEffect(() => {
     async function load() {
@@ -24,6 +29,15 @@ export default function Results() {
     }
     load()
   }, [isStaff, profile.id])
+
+  async function openReview(r) {
+    setSelected(r)
+    setReview([])
+    setLoadingRev(true)
+    const { data } = await supabase.rpc('get_attempt_review', { p_attempt_id: r.id })
+    setReview(data || [])
+    setLoadingRev(false)
+  }
 
   const shown = quizId ? rows.filter((r) => r.quiz_id === quizId) : rows
   const avg = shown.length ? Math.round(shown.reduce((s, r) => s + (r.score / r.total) * 100, 0) / shown.length) : 0
@@ -62,11 +76,11 @@ export default function Results() {
           {shown.map((r) => {
             const pct = Math.round((r.score / r.total) * 100)
             return (
-              <li key={r.id}>
+              <li key={r.id} className="clickable" onClick={() => openReview(r)}>
                 <div>
                   <b>{isStaff ? r.profiles?.full_name : r.quizzes?.title}</b>
                   <small>
-                    {isStaff ? `${r.quizzes?.title} · ` : ''}{new Date(r.created_at).toLocaleDateString('sw-TZ')}
+                    {isStaff ? `${r.quizzes?.title} · ` : ''}{new Date(r.created_at).toLocaleDateString('sw-TZ')} · Bofya kuona majibu
                   </small>
                 </div>
                 <span className={`score ${pct >= 50 ? 'pass' : 'fail'}`}>{r.score}/{r.total} · {pct}%</span>
@@ -75,6 +89,48 @@ export default function Results() {
           })}
         </ul>
       </div>
+
+      {selected && (
+        <div className="modal-bg" onClick={() => setSelected(null)}>
+          <div className="modal card" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '85vh', overflowY: 'auto' }}>
+            <div className="row-between">
+              <h3>{selected.quizzes?.title}</h3>
+              <button type="button" className="btn ghost sm" onClick={() => setSelected(null)}>Funga</button>
+            </div>
+            <p className="muted">
+              {isStaff && selected.profiles?.full_name ? `${selected.profiles.full_name} · ` : ''}
+              Alama: <b>{selected.score}/{selected.total}</b> ({Math.round((selected.score / selected.total) * 100)}%)
+            </p>
+            {loadingRev && <p className="muted">Inapakia masahihisho...</p>}
+            {review.map((item, idx) => {
+              const isRight = item.selected_index === item.correct_index
+              return (
+                <div key={item.question_id} style={{ borderTop: '1px solid #e5e7eb', paddingTop: '0.75rem', marginTop: '0.75rem' }}>
+                  <b>{idx + 1}. {item.text}</b>
+                  <div className="options" style={{ marginTop: '0.4rem' }}>
+                    {item.options.map((o, i) => o && (
+                      <div
+                        key={i}
+                        className={`option ${i === item.correct_index ? 'picked' : ''}`}
+                        style={
+                          i === item.selected_index && !isRight
+                            ? { borderColor: '#dc2626', background: '#fef2f2' }
+                            : undefined
+                        }
+                      >
+                        <span className="letter">{LETTERS[i]}</span>
+                        <span>{o}</span>
+                        {i === item.correct_index && <small style={{ marginLeft: 'auto', fontWeight: 600 }}>✓ Sahihi</small>}
+                        {i === item.selected_index && !isRight && <small style={{ marginLeft: 'auto', color: '#dc2626' }}>✗ Ulichagua</small>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
     </>
   )
 }
