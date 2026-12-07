@@ -44,7 +44,7 @@ export default function Classes() {
       <h2>Classes</h2>
       <form className="card inline-form" onSubmit={add}>
         <input required placeholder="Class name (e.g. BCS Year 2)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <input placeholder="Description (si lazima)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+        <input placeholder="Description (optional)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         <button className="btn">Add Class</button>
       </form>
       {err && <div className="notice error">{err}</div>}
@@ -69,6 +69,7 @@ export default function Classes() {
     </>
   )
 }
+
 
 
 

@@ -81,7 +81,7 @@ export default function NoteEditor() {
           <input required value={note.title} onChange={(e) => setNote({ ...note, title: e.target.value })} placeholder="Mf. Utangulizi wa Mifumo ya Kompyuta" />
         </label>
 
-        <label>Short Summary (si lazima)
+        <label>Short Summary (optional)
           <input value={note.summary || ''} onChange={(e) => setNote({ ...note, summary: e.target.value })} placeholder="Description mafupi yatakayoonekana kwenye orodha" />
         </label>
 
@@ -111,6 +111,7 @@ export default function NoteEditor() {
     </>
   )
 }
+
 
 
 

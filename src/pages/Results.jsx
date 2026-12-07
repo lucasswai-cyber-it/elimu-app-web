@@ -43,7 +43,7 @@ export default function Results() {
   const avg = shown.length ? Math.round(shown.reduce((s, r) => s + (r.score / r.total) * 100, 0) / shown.length) : 0
 
   function exportCsv() {
-    const head = ['Student', 'Namba', 'Quiz', 'Alama', 'Jumla', 'Asilimia', 'Tarehe']
+    const head = ['Student', 'Namba', 'Quizzes', 'Alama', 'Jumla', 'Asilimia', 'Tarehe']
     const lines = shown.map((r) => [
       r.profiles?.full_name, r.profiles?.reg_no, r.quizzes?.title, r.score, r.total,
       Math.round((r.score / r.total) * 100), new Date(r.created_at).toLocaleString('sw-TZ'),
@@ -51,7 +51,7 @@ export default function Results() {
     const blob = new Blob(['\ufeff' + [head.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = 'results.csv'
+    a.download = 'matokeo.csv'
     a.click()
   }
 

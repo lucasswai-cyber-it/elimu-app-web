@@ -20,7 +20,7 @@ export default function Dashboard() {
           count(supabase.from('attempts').select('*', { count: 'exact', head: true })),
         ])
         setStats([
-          ['Students', students], ['Classes', classes], ['Notes', notes], ['Quiz', quizzes], ['Attempts', attempts],
+          ['Students', students], ['Classes', classes], ['Notes', notes], ['Quizzes', quizzes], ['Attempts', attempts],
         ])
       } else {
         const [notesOpen, notesRead, open, done] = await Promise.all([
@@ -54,8 +54,8 @@ export default function Dashboard() {
 
       <section className="card">
         <div className="row-between">
-          <h3>Results ya hivi karibuni</h3>
-          <Link to="/results">Yote</Link>
+          <h3>Recent Results</h3>
+          <Link to="/results">View all</Link>
         </div>
         {recent.length === 0 && (
           <p className="muted">
@@ -77,6 +77,7 @@ export default function Dashboard() {
     </>
   )
 }
+
 
 
 
