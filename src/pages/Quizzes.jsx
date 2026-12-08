@@ -83,7 +83,7 @@ export default function Quizzes() {
   return (
     <>
       <div className="row-between">
-        <h2>Quiz ({quizzes.length})</h2>
+        <h2>Quizzes ({quizzes.length})</h2>
         {isStaff && <button className="btn" onClick={create}>Create Quiz</button>}
       </div>
 
@@ -130,7 +130,7 @@ export default function Quizzes() {
                       ) : needsNote ? (
                         <Link className="btn ghost sm" to={`/notes/${qz.note_id}`}>Read Notes First</Link>
                       ) : (
-                        <Link className="btn sm" to={`/quizzes/${qz.id}/take`}>{attempt ? 'Backa' : 'Start'}</Link>
+                        <Link className="btn sm" to={`/quizzes/${qz.id}/take`}>{attempt ? 'Retake' : 'Start'}</Link>
                       )}
                     </>
                   )}
@@ -143,6 +143,7 @@ export default function Quizzes() {
     </>
   )
 }
+
 
 
 
