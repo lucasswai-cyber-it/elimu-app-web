@@ -161,7 +161,22 @@ export default function TakeQuiz() {
           {questions.map((q, idx) => {
             const qKey = q.id ?? idx
             const opts = getOptions(q)
-            const prompt = q.question_text || q.question || q.prompt || `Question ${idx + 1}`
+            const prompt =
+              q.question_text ||
+              q.question ||
+              q.body ||
+              q.text ||
+              q.title ||
+              q.content ||
+              q.statement ||
+              q.prompt ||
+              Object.entries(q).find(
+                ([k, v]) =>
+                  typeof v === 'string' &&
+                  v.trim().length > 3 &&
+                  !['id', 'quiz_id', 'correct_answer', 'answer', 'correct_option', 'created_at', 'updated_at', 'option_a', 'option_b', 'option_c', 'option_d'].includes(k)
+              )?.[1] ||
+              `Question ${idx + 1}`
 
             return (
               <div className="card" key={qKey}>
@@ -205,3 +220,4 @@ export default function TakeQuiz() {
     </form>
   )
 }
+
