@@ -19,12 +19,25 @@ export default function TakeQuiz() {
 
   useEffect(() => {
     async function load() {
-      const { data: q } = await supabase.from('quizzes').select('*').eq('id', id).maybeSingle()
-      const { data, error } = await supabase.rpc('get_quiz_questions', { p_quiz_id: id })
-      if (error || !q) return setErr('Quiz not found or access denied.')
+      const { data: q, error: qErr } = await supabase
+        .from('quizzes')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle()
+
+      if (qErr || !q) {
+        return setErr(qErr?.message || 'Quiz not found or access denied.')
+      }
+
       setQuiz(q)
+
+      const { data, error } = await supabase.rpc('get_quiz_questions', { p_quiz_id: id })
+      if (error) {
+        return setErr(error.message || 'Unable to load quiz questions.')
+      }
+
       setQs(data || [])
-      setLeft(q.duration_minutes * 60)
+      setLeft((q.duration_minutes || 15) * 60)
     }
     load()
   }, [id])
@@ -54,8 +67,21 @@ export default function TakeQuiz() {
     return () => clearTimeout(t)
   }, [left, result, submit])
 
-  if (err) return <div className="card"><div className="notice error">{err}</div><Link to="/quizzes">Back to Quizzes</Link></div>
-  if (!quiz) return <div className="center-note">Loading...</div>
+  if (err) {
+    return (
+      <div className="card">
+        <div className="notice error" style={{ marginBottom: '1rem' }}>{err}</div>
+        <div className="actions">
+          {quiz?.note_id && (
+            <Link className="btn sm" to={`/notes/${quiz.note_id}`}>Read Linked Notes</Link>
+          )}
+          <Link className="btn ghost sm" to="/quizzes">Back to Quizzes</Link>
+        </div>
+      </div>
+    )
+  }
+
+  if (!quiz) return <div className="center-note">Loading quiz...</div>
 
   if (result) {
     const pct = Math.round((result.score / result.total) * 100)
@@ -111,7 +137,7 @@ export default function TakeQuiz() {
     )
   }
 
-  if (qs.length === 0) return <div className="card"><p>This quiz has no questions yet.</p><Link to="/quizzes">Back</Link></div>
+  if (qs.length === 0) return <div className="card"><p>This quiz has no questions yet.</p><Link to="/quizzes">Back to Quizzes</Link></div>
 
   const q = qs[step]
   const mm = String(Math.floor(left / 60)).padStart(2, '0')
@@ -160,9 +186,3 @@ export default function TakeQuiz() {
     </div>
   )
 }
-
-
-
-
-
-
