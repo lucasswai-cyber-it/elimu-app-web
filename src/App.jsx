@@ -62,6 +62,7 @@ export default function App() {
         <Route path="notes/:id" element={<ReadNote />} />
         <Route path="notes/:id/edit" element={<Protected staffOnly><NoteEditor /></Protected>} />
         <Route path="quizzes" element={<Quizzes />} />
+        <Route path="quizzes/:id" element={<TakeQuiz />} />
         <Route path="quizzes/:id/edit" element={<Protected staffOnly><QuizEditor /></Protected>} />
         <Route path="quizzes/:id/take" element={<TakeQuiz />} />
         <Route path="results" element={<Results />} />
@@ -71,6 +72,7 @@ export default function App() {
     </Routes>
   )
 }
+
 
 
 
