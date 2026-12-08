@@ -1,190 +1,207 @@
-﻿import { useEffect, useRef, useState, useCallback } from 'react'
-import { Link, useParams } from 'react-router-dom'
+﻿import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
-
-const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 
 export default function TakeQuiz() {
   const { id } = useParams()
+  const navigate = useNavigate()
+  const [uid, setUid] = useState(null)
   const [quiz, setQuiz] = useState(null)
-  const [qs, setQs] = useState([])
+  const [questions, setQuestions] = useState([])
   const [answers, setAnswers] = useState({})
-  const [step, setStep] = useState(0)
   const [result, setResult] = useState(null)
-  const [review, setReview] = useState([])
-  const [left, setLeft] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
   const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
-  const submitted = useRef(false)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     async function load() {
-      const { data: q, error: qErr } = await supabase
+      const { data: authData } = await supabase.auth.getUser()
+      setUid(authData?.user?.id || null)
+
+      const { data: qData, error: qErr } = await supabase
         .from('quizzes')
         .select('*')
         .eq('id', id)
         .maybeSingle()
 
-      if (qErr || !q) {
-        return setErr(qErr?.message || 'Quiz not found or access denied.')
+      if (qErr || !qData) {
+        setErr(qErr?.message || 'Quiz not found.')
+        setLoading(false)
+        return
+      }
+      setQuiz(qData)
+
+      const { data: qsData, error: qsErr } = await supabase
+        .from('questions')
+        .select('*')
+        .eq('quiz_id', id)
+
+      if (qsErr) {
+        setErr('Error loading questions: ' + qsErr.message)
+        setLoading(false)
+        return
       }
 
-      setQuiz(q)
-
-      const { data, error } = await supabase.rpc('get_quiz_questions', { p_quiz_id: id })
-      if (error) {
-        return setErr(error.message || 'Unable to load quiz questions.')
-      }
-
-      setQs(data || [])
-      setLeft((q.duration_minutes || 15) * 60)
+      const sorted = (qsData || []).sort((a, b) => (a.order_index ?? a.position ?? 0) - (b.order_index ?? b.position ?? 0))
+      setQuestions(sorted)
+      setLoading(false)
     }
     load()
   }, [id])
 
-  const submit = useCallback(async () => {
-    if (submitted.current) return
-    submitted.current = true
-    setBusy(true)
-    const { data, error } = await supabase.rpc('submit_attempt', { p_quiz_id: id, p_answers: answers })
-    if (error) {
-      submitted.current = false
-      setBusy(false)
-      return setErr(error.message)
+  function getOptions(q) {
+    if (Array.isArray(q.options)) return q.options
+    if (typeof q.options === 'string') {
+      try {
+        const parsed = JSON.parse(q.options)
+        if (Array.isArray(parsed)) return parsed
+      } catch {}
     }
-    setResult(data)
-    if (data?.attempt_id) {
-      const { data: rev } = await supabase.rpc('get_attempt_review', { p_attempt_id: data.attempt_id })
-      setReview(rev || [])
+    const letters = [q.option_a, q.option_b, q.option_c, q.option_d].filter((v) => v !== undefined && v !== null && v !== '')
+    return letters
+  }
+
+  function isCorrect(q, chosenIdx, opts) {
+    const correct = q.correct_answer ?? q.answer ?? q.correct_option ?? q.correct_index
+    if (correct === undefined || correct === null) return false
+    if (typeof correct === 'number') return chosenIdx === correct
+    const cStr = String(correct).trim()
+    if (/^[0-9]+$/.test(cStr)) return chosenIdx === Number(cStr)
+    const letterMap = { a: 0, b: 1, c: 2, d: 3 }
+    if (cStr.toLowerCase() in letterMap) return chosenIdx === letterMap[cStr.toLowerCase()]
+    return opts[chosenIdx] && String(opts[chosenIdx]).trim().toLowerCase() === cStr.toLowerCase()
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+    if (submitting) return
+    setSubmitting(true)
+    setErr('')
+
+    let score = 0
+    questions.forEach((q, idx) => {
+      const opts = getOptions(q)
+      const chosen = answers[q.id ?? idx]
+      if (chosen !== undefined && isCorrect(q, chosen, opts)) {
+        score += 1
+      }
+    })
+
+    const total = questions.length
+
+    if (uid) {
+      const { error: insErr } = await supabase.from('attempts').insert({
+        quiz_id: id,
+        student_id: uid,
+        score,
+        total
+      })
+      if (insErr) {
+        setSubmitting(false)
+        return setErr('Failed to save score: ' + insErr.message)
+      }
     }
-    setBusy(false)
-  }, [id, answers])
 
-  useEffect(() => {
-    if (left === null || result) return
-    if (left <= 0) { submit(); return }
-    const t = setTimeout(() => setLeft(left - 1), 1000)
-    return () => clearTimeout(t)
-  }, [left, result, submit])
+    setResult({ score, total })
+    setSubmitting(false)
+  }
 
-  if (err) {
+  if (loading) return <div className="center-note">Loading quiz...</div>
+
+  if (err && !quiz) {
     return (
       <div className="card">
-        <div className="notice error" style={{ marginBottom: '1rem' }}>{err}</div>
-        <div className="actions">
-          {quiz?.note_id && (
-            <Link className="btn sm" to={`/notes/${quiz.note_id}`}>Read Linked Notes</Link>
-          )}
-          <Link className="btn ghost sm" to="/quizzes">Back to Quizzes</Link>
-        </div>
+        <div className="notice error">{err}</div>
+        <Link className="btn ghost sm" to="/quizzes" style={{ marginTop: '1rem' }}>← Back to Quizzes</Link>
       </div>
     )
   }
-
-  if (!quiz) return <div className="center-note">Loading quiz...</div>
 
   if (result) {
-    const pct = Math.round((result.score / result.total) * 100)
+    const pct = result.total > 0 ? Math.round((result.score / result.total) * 100) : 0
     return (
-      <>
-        <div className="card result-card">
-          <h2>{quiz.title}</h2>
-          <div className={`big-score ${pct >= 50 ? 'pass' : 'fail'}`}>{result.score}<small>/{result.total}</small></div>
-          <p>{pct}% — {pct >= 50 ? 'Congratulations, you passed!' : 'Keep practicing and try again.'}</p>
-          <div className="actions center">
-            <Link className="btn ghost" to="/quizzes">Other Quizzes</Link>
-            <Link className="btn" to="/results">My Results</Link>
-          </div>
+      <div className="card">
+        <h2>{quiz.title} — Completed</h2>
+        <p style={{ fontSize: '1.25rem', margin: '1rem 0' }}>
+          Your Score: <b style={{ color: pct >= 50 ? '#0f5132' : '#dc2626' }}>{result.score}/{result.total} ({pct}%)</b>
+        </p>
+        <div className="actions">
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => {
+              setAnswers({})
+              setResult(null)
+            }}
+          >
+            Retake Quiz
+          </button>
+          <button type="button" className="btn" onClick={() => navigate('/results')}>
+            View Results
+          </button>
         </div>
-
-        {review.length > 0 && (
-          <>
-            <h3>Question Review</h3>
-            {review.map((item, idx) => {
-              const isRight = item.selected_index === item.correct_index
-              return (
-                <div className="card" key={item.question_id}>
-                  <div className="row-between">
-                    <b>Question {idx + 1}: {item.text}</b>
-                    <span className={`tag ${isRight ? '' : 'alt'}`}>
-                      {isRight ? 'Correct' : item.selected_index == null ? 'Unanswered' : 'Incorrect'}
-                    </span>
-                  </div>
-                  <div className="options">
-                    {item.options.map((o, i) => o && (
-                      <div
-                        key={i}
-                        className={`option ${i === item.correct_index ? 'picked' : ''}`}
-                        style={
-                          i === item.selected_index && !isRight
-                            ? { borderColor: '#dc2626', background: '#fef2f2' }
-                            : undefined
-                        }
-                      >
-                        <span className="letter">{LETTERS[i]}</span>
-                        <span>{o}</span>
-                        {i === item.correct_index && <small style={{ marginLeft: 'auto', fontWeight: 600 }}>✓ Correct</small>}
-                        {i === item.selected_index && !isRight && <small style={{ marginLeft: 'auto', color: '#dc2626' }}>✗ Your choice</small>}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
-          </>
-        )}
-      </>
+      </div>
     )
   }
 
-  if (qs.length === 0) return <div className="card"><p>This quiz has no questions yet.</p><Link to="/quizzes">Back to Quizzes</Link></div>
-
-  const q = qs[step]
-  const mm = String(Math.floor(left / 60)).padStart(2, '0')
-  const ss = String(left % 60).padStart(2, '0')
-  const answered = Object.keys(answers).length
-
   return (
-    <div className="take">
-      <div className="take-head">
-        <div>
-          <b>{quiz.title}</b>
-          <small>Question {step + 1} of {qs.length} · answered {answered}</small>
-        </div>
-        <span className={`timer ${left < 60 ? 'low' : ''}`}>{mm}:{ss}</span>
+    <form onSubmit={handleSubmit}>
+      <div className="row-between" style={{ marginBottom: '1rem' }}>
+        <h2>{quiz.title}</h2>
+        <Link className="btn ghost sm" to="/quizzes">← Back</Link>
       </div>
-      <div className="progress"><i style={{ width: `${((step + 1) / qs.length) * 100}%` }} /></div>
 
-      <div className="card">
-        <h3 className="q-text">{q.text}</h3>
-        <div className="options">
-          {q.options.map((o, i) => o && (
-            <button
-              key={i}
-              type="button"
-              className={`option ${answers[q.id] === i ? 'picked' : ''}`}
-              onClick={() => setAnswers({ ...answers, [q.id]: i })}
-            >
-              <span className="letter">{LETTERS[i]}</span>{o}
+      {err && <div className="notice error" style={{ marginBottom: '1rem' }}>{err}</div>}
+
+      {questions.length === 0 ? (
+        <div className="card"><p>This quiz has no questions yet.</p></div>
+      ) : (
+        <>
+          {questions.map((q, idx) => {
+            const qKey = q.id ?? idx
+            const opts = getOptions(q)
+            const prompt = q.question_text || q.question || q.prompt || `Question ${idx + 1}`
+
+            return (
+              <div className="card" key={qKey}>
+                <p><b>{idx + 1}. {prompt}</b></p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.75rem' }}>
+                  {opts.map((opt, oIdx) => (
+                    <label
+                      key={oIdx}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.6rem',
+                        padding: '0.6rem 0.75rem',
+                        borderRadius: '8px',
+                        border: answers[qKey] === oIdx ? '1.5px solid #0f5132' : '1px solid #e5e7eb',
+                        background: answers[qKey] === oIdx ? '#ecfdf5' : '#fff',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <input
+                        type="radio"
+                        name={`q-${qKey}`}
+                        checked={answers[qKey] === oIdx}
+                        onChange={() => setAnswers((prev) => ({ ...prev, [qKey]: oIdx }))}
+                      />
+                      <span>{opt}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
+
+          <div className="actions" style={{ marginTop: '1rem' }}>
+            <button type="submit" className="btn" disabled={submitting}>
+              {submitting ? 'Submitting...' : 'Submit Quiz'}
             </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="actions">
-        <button className="btn ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>Previous</button>
-        <span className="spacer" />
-        {step < qs.length - 1 ? (
-          <button className="btn" onClick={() => setStep(step + 1)}>Next</button>
-        ) : (
-          <button className="btn" disabled={busy} onClick={() => {
-            if (answered < qs.length && !confirm(`You have ${qs.length - answered} unanswered questions. Submit anyway?`)) return
-            submit()
-          }}>{busy ? 'Submitting...' : 'Submit'}</button>
-        )}
-      </div>
-    </div>
+          </div>
+        </>
+      )}
+    </form>
   )
 }
-
-
