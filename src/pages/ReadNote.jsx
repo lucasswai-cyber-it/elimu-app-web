@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../auth'
 
 export default function ReadNote() {
   const { id } = useParams()
@@ -124,3 +124,4 @@ export default function ReadNote() {
     </div>
   )
 }
+

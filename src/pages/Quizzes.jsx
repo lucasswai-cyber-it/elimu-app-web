@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../auth'
 
 export default function Quizzes() {
   const { user, profile } = useAuth()
@@ -83,3 +83,4 @@ export default function Quizzes() {
     </>
   )
 }
+
