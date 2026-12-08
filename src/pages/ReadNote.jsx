@@ -1,12 +1,13 @@
 ﻿import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
-import { useAuth } from '../auth'
 
 export default function ReadNote() {
   const { id } = useParams()
-  const { user, profile } = useAuth()
+  const [uid, setUid] = useState(null)
+  const [role, setRole] = useState('student')
   const [note, setNote] = useState(null)
+  const [className, setClassName] = useState('All classes')
   const [quiz, setQuiz] = useState(null)
   const [read, setRead] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -15,50 +16,59 @@ export default function ReadNote() {
 
   useEffect(() => {
     async function load() {
-      const { data: n } = await supabase
-        .from('notes')
-        .select('*, classes(name)')
-        .eq('id', id)
-        .maybeSingle()
+      const { data: authData } = await supabase.auth.getUser()
+      const userId = authData?.user?.id || null
+      setUid(userId)
+
+      if (userId) {
+        const { data: prof } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle()
+        if (prof?.role) setRole(prof.role)
+      }
+
+      const { data: n } = await supabase.from('notes').select('*').eq('id', id).maybeSingle()
       setNote(n)
+
+      if (n?.class_id) {
+        const { data: c } = await supabase.from('classes').select('name').eq('id', n.class_id).maybeSingle()
+        if (c?.name) setClassName(c.name)
+      }
 
       const { data: q } = await supabase
         .from('quizzes')
-        .select('id, title, published')
+        .select('id, title')
         .eq('note_id', id)
-        .eq('published', true)
         .maybeSingle()
       setQuiz(q)
 
-      if (user?.id) {
+      if (userId) {
         const { data: r } = await supabase
           .from('note_reads')
           .select('note_id')
           .eq('note_id', id)
-          .eq('student_id', user.id)
+          .eq('student_id', userId)
           .maybeSingle()
         setRead(!!r)
       }
     }
     load()
-  }, [id, user?.id])
+  }, [id])
 
   async function markAsRead() {
-    if (!user?.id || saving) return
+    if (!uid || saving) return
     setSaving(true)
     setErr('')
 
     const { error } = await supabase
       .from('note_reads')
       .upsert(
-        { note_id: id, student_id: user.id, read_at: new Date().toISOString() },
+        { note_id: id, student_id: uid },
         { onConflict: 'note_id,student_id' }
       )
 
     if (error) {
       const { error: insErr } = await supabase
         .from('note_reads')
-        .insert({ note_id: id, student_id: user.id })
+        .insert({ note_id: id, student_id: uid })
       if (insErr && !insErr.message?.toLowerCase().includes('duplicate')) {
         setSaving(false)
         return setErr('Failed to save progress: ' + insErr.message)
@@ -76,11 +86,10 @@ export default function ReadNote() {
     <div className="card">
       <div className="row-between" style={{ marginBottom: '0.75rem' }}>
         <Link className="btn ghost sm" to="/notes">← Back to Notes</Link>
-        <span className="tag">{note.classes?.name || 'All classes'}</span>
+        <span className="tag">{className}</span>
       </div>
 
       <h2>{note.title}</h2>
-      {note.module && <p className="muted" style={{ marginTop: '-0.4rem' }}>{note.module}</p>}
 
       {err && <div className="notice error" style={{ margin: '0.75rem 0' }}>{err}</div>}
       {msg && <div className="notice ok" style={{ margin: '0.75rem 0' }}>{msg}</div>}
@@ -100,7 +109,7 @@ export default function ReadNote() {
       <hr style={{ border: 0, borderTop: '1px solid #e5e7eb', margin: '1.25rem 0' }} />
 
       <div className="actions">
-        {profile?.role === 'student' && (
+        {role === 'student' && (
           <button
             type="button"
             className={`btn ${read ? 'ghost' : ''}`}
@@ -112,7 +121,7 @@ export default function ReadNote() {
         )}
 
         {quiz && (
-          read || profile?.role !== 'student' ? (
+          read || role !== 'student' ? (
             <Link className="btn" to={`/quizzes/${quiz.id}`}>Start Quiz</Link>
           ) : (
             <button type="button" className="btn ghost" disabled title="Click Mark as Read first">
@@ -124,4 +133,3 @@ export default function ReadNote() {
     </div>
   )
 }
-
