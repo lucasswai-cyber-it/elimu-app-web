@@ -108,7 +108,7 @@ export default function QuizEditor() {
         </label>
         <label className="check">
           <input type="checkbox" checked={quiz.allow_retake ?? true} onChange={(e) => setQuiz({ ...quiz, allow_retake: e.target.checked })} />
-          Ruhusu students kurudia quiz hii
+          Ruhusu students kuBacka quiz hii
         </label>
         <div className="actions"><span className="spacer" /><button className="btn">Save quiz</button></div>
       </form>
@@ -143,6 +143,7 @@ export default function QuizEditor() {
     </>
   )
 }
+
 
 
 

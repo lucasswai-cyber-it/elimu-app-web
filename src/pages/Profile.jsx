@@ -34,10 +34,10 @@ export default function Profile() {
 
   return (
     <>
-      <h2>Profile wangu</h2>
+      <h2>My Profile</h2>
       {myClasses.length > 0 && (
         <div className="card">
-          <b>Classes yangu: </b>
+          <b>My Classes: </b>
           <span className="tags">
             {myClasses.map((c) => <span className="tag" key={c.id}>{c.name}</span>)}
           </span>
@@ -61,6 +61,7 @@ export default function Profile() {
     </>
   )
 }
+
 
 
 
