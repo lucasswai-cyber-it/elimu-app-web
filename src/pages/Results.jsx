@@ -1,141 +1,107 @@
 ﻿import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
-import { useAuth } from '../auth.jsx'
-
-const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 
 export default function Results() {
-  const { isStaff, profile } = useAuth()
-  const [rows, setRows] = useState([])
-  const [quizzes, setQuizzes] = useState([])
-  const [quizId, setQuizId] = useState('')
-  const [loaded, setLoaded] = useState(false)
-  const [selected, setSelected] = useState(null)
-  const [review, setReview] = useState([])
-  const [loadingRev, setLoadingRev] = useState(false)
+  const [attempts, setAttempts] = useState([])
+  const [quizzesMap, setQuizzesMap] = useState({})
+  const [studentsMap, setStudentsMap] = useState({})
+  const [role, setRole] = useState('student')
+  const [err, setErr] = useState('')
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     async function load() {
-      let q = supabase
-        .from('attempts')
-        .select('id, score, total, created_at, quiz_id, quizzes(title), profiles(full_name, reg_no)')
-        .order('created_at', { ascending: false })
-      if (!isStaff) q = q.eq('student_id', profile.id)
-      const { data } = await q
-      setRows(data || [])
-      const { data: qz } = await supabase.from('quizzes').select('id, title').order('title')
-      setQuizzes(qz || [])
-      setLoaded(true)
+      const { data: authData } = await supabase.auth.getUser()
+      const uid = authData?.user?.id
+
+      let userRole = 'student'
+      if (uid) {
+        const { data: prof } = await supabase.from('profiles').select('role').eq('id', uid).maybeSingle()
+        if (prof?.role) {
+          userRole = prof.role
+          setRole(prof.role)
+        }
+      }
+
+      let query = supabase.from('attempts').select('*')
+      if (userRole === 'student' && uid) {
+        query = query.eq('student_id', uid)
+      }
+
+      const { data: attData, error: attErr } = await query
+      if (attErr) {
+        setErr(attErr.message)
+        setLoading(false)
+        return
+      }
+
+      const sorted = (attData || []).sort((a, b) => {
+        const da = new Date(a.created_at || a.submitted_at || 0).getTime()
+        const db = new Date(b.created_at || b.submitted_at || 0).getTime()
+        return db - da
+      })
+      setAttempts(sorted)
+
+      const [{ data: qData }, { data: pData }] = await Promise.all([
+        supabase.from('quizzes').select('id, title'),
+        supabase.from('profiles').select('id, full_name, name, email')
+      ])
+
+      const qMap = {}
+      for (const q of qData || []) qMap[q.id] = q.title
+      setQuizzesMap(qMap)
+
+      const sMap = {}
+      for (const p of pData || []) sMap[p.id] = p.full_name || p.name || p.email || 'Student'
+      setStudentsMap(sMap)
+
+      setLoading(false)
     }
     load()
-  }, [isStaff, profile.id])
+  }, [])
 
-  async function openReview(r) {
-    setSelected(r)
-    setReview([])
-    setLoadingRev(true)
-    const { data } = await supabase.rpc('get_attempt_review', { p_attempt_id: r.id })
-    setReview(data || [])
-    setLoadingRev(false)
-  }
-
-  const shown = quizId ? rows.filter((r) => r.quiz_id === quizId) : rows
-  const avg = shown.length ? Math.round(shown.reduce((s, r) => s + (r.score / r.total) * 100, 0) / shown.length) : 0
-
-  function exportCsv() {
-    const head = ['Student', 'Namba', 'Quizzes', 'Alama', 'Jumla', 'Asilimia', 'Tarehe']
-    const lines = shown.map((r) => [
-      r.profiles?.full_name, r.profiles?.reg_no, r.quizzes?.title, r.score, r.total,
-      Math.round((r.score / r.total) * 100), new Date(r.created_at).toLocaleString('sw-TZ'),
-    ].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
-    const blob = new Blob(['\ufeff' + [head.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = 'matokeo.csv'
-    a.click()
-  }
+  if (loading) return <div className="center-note">Loading results...</div>
 
   return (
     <>
-      <div className="row-between">
-        <h2>{isStaff ? 'Student Results' : 'My Results'}</h2>
-        {isStaff && shown.length > 0 && <button className="btn ghost sm" onClick={exportCsv}>Export CSV</button>}
-      </div>
-
-      <div className="toolbar">
-        <select value={quizId} onChange={(e) => setQuizId(e.target.value)}>
-          <option value="">All Quizzes</option>
-          {quizzes.map((q) => <option key={q.id} value={q.id}>{q.title}</option>)}
-        </select>
-        {shown.length > 0 && <span className="muted">Average: <b>{avg}%</b> · attempts: {shown.length}</span>}
-      </div>
-
-      <div className="card flush">
-        {loaded && shown.length === 0 && <p className="muted pad">No results yet.</p>}
-        <ul className="list">
-          {shown.map((r) => {
-            const pct = Math.round((r.score / r.total) * 100)
-            return (
-              <li key={r.id} className="clickable" onClick={() => openReview(r)}>
-                <div>
-                  <b>{isStaff ? r.profiles?.full_name : r.quizzes?.title}</b>
-                  <small>
-                    {isStaff ? `${r.quizzes?.title} · ` : ''}{new Date(r.created_at).toLocaleDateString('sw-TZ')} · Click to review answers
-                  </small>
-                </div>
-                <span className={`score ${pct >= 50 ? 'pass' : 'fail'}`}>{r.score}/{r.total} · {pct}%</span>
-              </li>
-            )
-          })}
-        </ul>
-      </div>
-
-      {selected && (
-        <div className="modal-bg" onClick={() => setSelected(null)}>
-          <div className="modal card" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '85vh', overflowY: 'auto' }}>
-            <div className="row-between">
-              <h3>{selected.quizzes?.title}</h3>
-              <button type="button" className="btn ghost sm" onClick={() => setSelected(null)}>Close</button>
-            </div>
-            <p className="muted">
-              {isStaff && selected.profiles?.full_name ? `${selected.profiles.full_name} · ` : ''}
-              Score: <b>{selected.score}/{selected.total}</b> ({Math.round((selected.score / selected.total) * 100)}%)
-            </p>
-            {loadingRev && <p className="muted">Loading review...</p>}
-            {review.map((item, idx) => {
-              const isRight = item.selected_index === item.correct_index
-              return (
-                <div key={item.question_id} style={{ borderTop: '1px solid #e5e7eb', paddingTop: '0.75rem', marginTop: '0.75rem' }}>
-                  <b>{idx + 1}. {item.text}</b>
-                  <div className="options" style={{ marginTop: '0.4rem' }}>
-                    {item.options.map((o, i) => o && (
-                      <div
-                        key={i}
-                        className={`option ${i === item.correct_index ? 'picked' : ''}`}
-                        style={
-                          i === item.selected_index && !isRight
-                            ? { borderColor: '#dc2626', background: '#fef2f2' }
-                            : undefined
-                        }
-                      >
-                        <span className="letter">{LETTERS[i]}</span>
-                        <span>{o}</span>
-                        {i === item.correct_index && <small style={{ marginLeft: 'auto', fontWeight: 600 }}>✓ Correct</small>}
-                        {i === item.selected_index && !isRight && <small style={{ marginLeft: 'auto', color: '#dc2626' }}>✗ Your choice</small>}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
+      <h2>Results ({attempts.length})</h2>
+      {err && <div className="notice error" style={{ marginBottom: '1rem' }}>{err}</div>}
+      {attempts.length === 0 ? (
+        <div className="card">
+          <p>No attempts yet. Read notes or start a quiz.</p>
+          <div className="actions">
+            <Link className="btn ghost sm" to="/notes">Browse Notes</Link>
+            <Link className="btn sm" to="/quizzes">Start a Quiz</Link>
           </div>
         </div>
+      ) : (
+        attempts.map((a) => {
+          const pct = a.total > 0 ? Math.round((a.score / a.total) * 100) : 0
+          const dateStr = a.created_at || a.submitted_at
+            ? new Date(a.created_at || a.submitted_at).toLocaleString()
+            : ''
+          return (
+            <div className="card row-between" key={a.id}>
+              <div>
+                <b>{quizzesMap[a.quiz_id] || 'Quiz'}</b>
+                <small style={{ display: 'block', marginTop: '0.2rem' }}>
+                  {role !== 'student' ? `${studentsMap[a.student_id] || 'Student'} · ` : ''}
+                  {pct}% {dateStr ? `· ${dateStr}` : ''}
+                </small>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <b style={{ color: pct >= 50 ? '#0f5132' : '#dc2626' }}>
+                  {a.score}/{a.total}
+                </b>
+                <Link className="btn ghost sm" to={`/quizzes/${a.quiz_id}`}>
+                  Retake
+                </Link>
+              </div>
+            </div>
+          )
+        })
       )}
     </>
   )
 }
-
-
-
-
-
