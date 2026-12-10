@@ -4,9 +4,11 @@ import { supabase } from '../supabaseClient'
 import MarkdownBody from '../components/MarkdownBody'
 
 export default function NoteDetail() {
-  const { id } = useParams()
+  const params = useParams()
+  const noteId = params.id || params.noteId || Object.values(params)[0]
   const navigate = useNavigate()
   const [note, setNote] = useState(null)
+  const [subjectName, setSubjectName] = useState('Study Module')
   const [subjectNotes, setSubjectNotes] = useState([])
   const [completed, setCompleted] = useState(false)
   const [uid, setUid] = useState(null)
@@ -19,20 +21,34 @@ export default function NoteDetail() {
       const userId = authData?.user?.id || null
       setUid(userId)
 
-      const { data } = await supabase
+      if (!noteId) {
+        setNote(null)
+        setLoading(false)
+        return
+      }
+
+      const { data, error } = await supabase
         .from('notes')
-        .select('*, subjects(name)')
-        .eq('id', id)
+        .select('*')
+        .eq('id', noteId)
         .maybeSingle()
 
-      if (!data) {
+      if (error || !data) {
         setNote(null)
         setLoading(false)
         return
       }
       setNote(data)
 
-      // Pakia kurasa/modules zote za somo hili ili mtu abonyeze Previous / Next
+      if (data.subject_id) {
+        const { data: subj } = await supabase
+          .from('subjects')
+          .select('name')
+          .eq('id', data.subject_id)
+          .maybeSingle()
+        if (subj?.name) setSubjectName(subj.name)
+      }
+
       let query = supabase.from('notes').select('id, title, subject_id, created_at')
       if (data.subject_id) {
         query = query.eq('subject_id', data.subject_id)
@@ -47,7 +63,7 @@ export default function NoteDetail() {
         const { data: readRow } = await supabase
           .from('note_reads')
           .select('id')
-          .eq('note_id', id)
+          .eq('note_id', noteId)
           .eq('student_id', userId)
           .maybeSingle()
         setCompleted(Boolean(readRow))
@@ -57,11 +73,11 @@ export default function NoteDetail() {
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }
     load()
-  }, [id])
+  }, [noteId])
 
   async function markAndGo(targetId) {
     if (uid && note && !completed) {
-      await supabase.from('note_reads').upsert({ note_id: id, student_id: uid })
+      await supabase.from('note_reads').upsert({ note_id: noteId, student_id: uid })
       setCompleted(true)
     }
     navigate(`/notes/${targetId}`)
@@ -70,10 +86,10 @@ export default function NoteDetail() {
   async function toggleCompleted() {
     if (!uid || !note) return
     if (completed) {
-      await supabase.from('note_reads').delete().eq('note_id', id).eq('student_id', uid)
+      await supabase.from('note_reads').delete().eq('note_id', noteId).eq('student_id', uid)
       setCompleted(false)
     } else {
-      await supabase.from('note_reads').upsert({ note_id: id, student_id: uid })
+      await supabase.from('note_reads').upsert({ note_id: noteId, student_id: uid })
       setCompleted(true)
     }
   }
@@ -101,7 +117,7 @@ export default function NoteDetail() {
       <div className="row-between" style={{ marginBottom: '0.65rem', flexWrap: 'wrap', gap: '0.5rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
           <span className="tag" style={{ background: '#ecfdf5', color: '#0f5132', fontWeight: 700 }}>
-            {note.subjects?.name || 'Subject'}
+            {subjectName}
           </span>
           <span className="tag" style={{ background: '#f3f4f6', color: '#111827', fontWeight: 700 }}>
             Page {currentPage} of {totalPages}
@@ -110,7 +126,6 @@ export default function NoteDetail() {
         <Link className="btn ghost sm" to="/notes">← All Subjects</Link>
       </div>
 
-      {/* Progress Bar ya Kurasa za Somo */}
       <div style={{ width: '100%', height: '6px', background: '#e5e7eb', borderRadius: '999px', overflow: 'hidden', marginBottom: '1rem' }}>
         <div style={{ width: `${progressPct}%`, height: '100%', background: '#0f5132', transition: 'width 0.3s ease' }} />
       </div>
@@ -121,14 +136,9 @@ export default function NoteDetail() {
 
       <hr style={{ border: 0, borderTop: '1px solid #e5e7eb', margin: '1.5rem 0 1rem' }} />
 
-      {/* Vitufe vya Previous na Next Page */}
       <div className="row-between" style={{ flexWrap: 'wrap', gap: '0.6rem', marginBottom: '1rem' }}>
         {prevNote ? (
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => navigate(`/notes/${prevNote.id}`)}
-          >
+          <button type="button" className="btn ghost" onClick={() => navigate(`/notes/${prevNote.id}`)}>
             ← Previous Page
           </button>
         ) : (
@@ -139,7 +149,7 @@ export default function NoteDetail() {
 
         <button
           type="button"
-          className={completed ? 'btn ghost sm' : 'btn ghost sm'}
+          className="btn ghost sm"
           onClick={toggleCompleted}
           style={{ borderColor: completed ? '#0f5132' : undefined, color: completed ? '#0f5132' : undefined }}
         >
@@ -147,11 +157,7 @@ export default function NoteDetail() {
         </button>
 
         {nextNote ? (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => markAndGo(nextNote.id)}
-          >
+          <button type="button" className="btn" onClick={() => markAndGo(nextNote.id)}>
             Next Page →
           </button>
         ) : (
@@ -160,7 +166,7 @@ export default function NoteDetail() {
             className="btn"
             onClick={async () => {
               if (uid && note && !completed) {
-                await supabase.from('note_reads').upsert({ note_id: id, student_id: uid })
+                await supabase.from('note_reads').upsert({ note_id: noteId, student_id: uid })
               }
               navigate('/quizzes')
             }}
@@ -170,7 +176,6 @@ export default function NoteDetail() {
         )}
       </div>
 
-      {/* Namba za Kurasa (1, 2, 3...) */}
       {totalPages > 1 && (
         <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '0.4rem', paddingTop: '0.5rem' }}>
           {subjectNotes.map((item, idx) => {
