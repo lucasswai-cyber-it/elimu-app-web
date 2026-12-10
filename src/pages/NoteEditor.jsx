@@ -1,4 +1,5 @@
-﻿import { useEffect, useState, useCallback } from 'react'
+﻿import MarkdownBody from '../components/MarkdownBody'
+import { useEffect, useState, useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 
@@ -111,6 +112,7 @@ export default function NoteEditor() {
     </>
   )
 }
+
 
 
 

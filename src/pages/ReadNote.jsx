@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react'
+﻿import MarkdownBody from '../components/MarkdownBody'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 
@@ -95,7 +96,7 @@ export default function ReadNote() {
       {msg && <div className="notice ok" style={{ margin: '0.75rem 0' }}>{msg}</div>}
 
       <div className="note-body" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.7, margin: '1.25rem 0' }}>
-        {note.content}
+        <MarkdownBody content={note.content} />
       </div>
 
       {note.file_url && (
@@ -133,4 +134,5 @@ export default function ReadNote() {
     </div>
   )
 }
+
 

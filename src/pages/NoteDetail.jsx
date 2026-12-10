@@ -1,35 +1,30 @@
-﻿import { useEffect, useState } from 'react'
+﻿import MarkdownBody from '../components/MarkdownBody'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 
-function renderInlineBold(text) {
-  const cleaned = text.replace(/\*\*\*/g, '**')
-  const parts = cleaned.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g)
-  return parts.map((part, i) => {
-    if (part.startsWith('**') && part.endsWith('**')) {
-      return <strong key={i} style={{ color: '#0f5132' }}>{part.slice(2, -2)}</strong>
+function parseBold(text) {
+  const parts = String(text).split(/(\*\*[^*]+\*\*)/g)
+  return parts.map((p, i) => {
+    if (p.startsWith('**') && p.endsWith('**')) {
+      return <strong key={i} style={{ color: '#0f5132' }}>{p.slice(2, -2)}</strong>
     }
-    if (part.startsWith('*') && part.endsWith('*')) {
-      return <em key={i}>{part.slice(1, -1)}</em>
-    }
-    return part.replace(/\*/g, '')
+    return p.replace(/\*/g, '')
   })
 }
 
-function FormattedNoteBody({ content }) {
-  if (!content) return <p style={{ color: '#6b7280' }}>No content available for this module.</p>
-
-  const lines = String(content).split(/\r?\n/)
+export function CleanNoteView({ text }) {
+  if (!text) return null
+  const lines = String(text).split(/\r?\n/)
 
   return (
     <div style={{ lineHeight: 1.75, color: '#1f2937', fontSize: '1rem' }}>
-      {lines.map((rawLine, idx) => {
-        const line = rawLine.trim()
-        if (!line) return <div key={idx} style={{ height: '0.65rem' }} />
+      {lines.map((raw, idx) => {
+        const line = raw.trim()
+        if (!line) return <div key={idx} style={{ height: '0.6rem' }} />
 
-        // Headings (#, ##, ###)
         if (/^#{1,4}\s+/.test(line)) {
-          const title = line.replace(/^#{1,4}\s+/, '').replace(/\*/g, '')
+          const heading = line.replace(/^#{1,4}\s+/, '').replace(/\*/g, '')
           return (
             <h3
               key={idx}
@@ -42,55 +37,24 @@ function FormattedNoteBody({ content }) {
                 paddingBottom: '0.25rem'
               }}
             >
-              {title}
+              {heading}
             </h3>
           )
         }
 
-        // Bullet points (*, -, •)
         if (/^(\*|-|•)\s+/.test(line)) {
-          const itemText = line.replace(/^(\*|-|•)\s+/, '')
+          const item = line.replace(/^(\*|-|•)\s+/, '')
           return (
-            <div
-              key={idx}
-              style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '0.55rem',
-                marginBottom: '0.4rem',
-                paddingLeft: '0.5rem'
-              }}
-            >
+            <div key={idx} style={{ display: 'flex', gap: '0.55rem', marginBottom: '0.45rem', paddingLeft: '0.4rem' }}>
               <span style={{ color: '#0f5132', fontWeight: 800 }}>•</span>
-              <span>{renderInlineBold(itemText)}</span>
+              <span>{parseBold(item)}</span>
             </div>
           )
         }
 
-        // Numbered list (1., 2., etc.)
-        const numMatch = line.match(/^(\d+\.)\s+(.*)/)
-        if (numMatch) {
-          return (
-            <div
-              key={idx}
-              style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '0.55rem',
-                marginBottom: '0.45rem',
-                paddingLeft: '0.4rem'
-              }}
-            >
-              <strong style={{ color: '#0f5132', minWidth: '1.4rem' }}>{numMatch[1]}</strong>
-              <span>{renderInlineBold(numMatch[2])}</span>
-            </div>
-          )
-        }
-
-        // Standard paragraph
         return (
           <p key={idx} style={{ marginBottom: '0.6rem' }}>
-            {renderInlineBold(line)}
+            {parseBold(line)}
           </p>
         )
       })}
@@ -104,7 +68,6 @@ export default function NoteDetail() {
   const [completed, setCompleted] = useState(false)
   const [uid, setUid] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [err, setErr] = useState('')
 
   useEffect(() => {
     async function load() {
@@ -112,20 +75,10 @@ export default function NoteDetail() {
       const userId = authData?.user?.id || null
       setUid(userId)
 
-      const { data, error } = await supabase
-        .from('notes')
-        .select('*, subjects(name)')
-        .eq('id', id)
-        .maybeSingle()
+      const { data } = await supabase.from('notes').select('*, subjects(name)').eq('id', id).maybeSingle()
+      setNote(data || null)
 
-      if (error || !data) {
-        setErr(error?.message || 'Note not found.')
-        setLoading(false)
-        return
-      }
-      setNote(data)
-
-      if (userId) {
+      if (userId && data) {
         const { data: readRow } = await supabase
           .from('note_reads')
           .select('id')
@@ -134,7 +87,6 @@ export default function NoteDetail() {
           .maybeSingle()
         setCompleted(Boolean(readRow))
       }
-
       setLoading(false)
     }
     load()
@@ -152,17 +104,7 @@ export default function NoteDetail() {
   }
 
   if (loading) return <div className="center-note">Loading study module...</div>
-
-  if (err || !note) {
-    return (
-      <div className="card">
-        <div className="notice error">{err || 'Note not found.'}</div>
-        <Link className="btn ghost sm" to="/notes" style={{ marginTop: '1rem' }}>
-          Back to Notes
-        </Link>
-      </div>
-    )
-  }
+  if (!note) return <div className="card"><p>Note not found.</p><Link className="btn ghost sm" to="/notes">Back to Notes</Link></div>
 
   const bodyText = note.content || note.body || note.text || note.description || ''
 
@@ -172,35 +114,20 @@ export default function NoteDetail() {
         <span className="tag" style={{ background: '#ecfdf5', color: '#0f5132', fontWeight: 700 }}>
           {note.subjects?.name || 'Study Module'}
         </span>
-        <Link className="btn ghost sm" to="/notes">
-          ← Back to Notes
-        </Link>
+        <Link className="btn ghost sm" to="/notes">← Back to Notes</Link>
       </div>
 
-      <h2 style={{ color: '#111827', marginBottom: '0.5rem' }}>{note.title}</h2>
-      {note.summary && (
-        <p style={{ color: '#4b5563', fontStyle: 'italic', marginBottom: '1rem', paddingBottom: '0.75rem', borderBottom: '1px solid #e5e7eb' }}>
-          {note.summary.replace(/\*/g, '')}
-        </p>
-      )}
-
-      <FormattedNoteBody content={bodyText} />
+      <h2 style={{ color: '#111827', marginBottom: '0.75rem' }}>{note.title}</h2>
+      <CleanNoteView text={bodyText} />
 
       <hr style={{ border: 0, borderTop: '1px solid #e5e7eb', margin: '1.5rem 0 1rem' }} />
-
       <div className="row-between" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
-        <button
-          type="button"
-          className={completed ? 'btn ghost' : 'btn'}
-          onClick={toggleCompleted}
-        >
+        <button type="button" className={completed ? 'btn ghost' : 'btn'} onClick={toggleCompleted}>
           {completed ? '✓ Marked as Completed' : 'Mark as Completed'}
         </button>
-
-        <Link className="btn ghost" to="/quizzes">
-          Practice Quizzes →
-        </Link>
+        <Link className="btn ghost" to="/quizzes">Practice Quizzes →</Link>
       </div>
     </div>
   )
 }
+
