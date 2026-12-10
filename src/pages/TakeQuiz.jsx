@@ -1,6 +1,8 @@
-﻿import { useEffect, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
+
+const QUIZ_SECONDS = 300
 
 export default function TakeQuiz() {
   const { id } = useParams()
@@ -9,11 +11,18 @@ export default function TakeQuiz() {
   const [quiz, setQuiz] = useState(null)
   const [questions, setQuestions] = useState([])
   const [answers, setAnswers] = useState({})
+  const [secondsLeft, setSecondsLeft] = useState(QUIZ_SECONDS)
   const [result, setResult] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [savedNotice, setSavedNotice] = useState('')
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(true)
+  const autoSubmittedRef = useRef(false)
+  const latestAnswersRef = useRef({})
+
+  useEffect(() => {
+    latestAnswersRef.current = answers
+  }, [answers])
 
   useEffect(() => {
     async function load() {
@@ -46,10 +55,38 @@ export default function TakeQuiz() {
 
       const sorted = (qsData || []).sort((a, b) => (a.order_index ?? a.position ?? 0) - (b.order_index ?? b.position ?? 0))
       setQuestions(sorted)
+      setSecondsLeft(QUIZ_SECONDS)
+      autoSubmittedRef.current = false
       setLoading(false)
     }
     load()
   }, [id])
+
+  useEffect(() => {
+    if (loading || result || !quiz || questions.length === 0) return
+
+    const timer = setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer)
+          if (!autoSubmittedRef.current) {
+            autoSubmittedRef.current = true
+            submitQuizNow(true)
+          }
+          return 0
+        }
+        return prev - 1
+      })
+    }, 1000)
+
+    return () => clearInterval(timer)
+  }, [loading, result, quiz, questions.length])
+
+  function formatTime(secs) {
+    const m = String(Math.floor(secs / 60)).padStart(2, '0')
+    const s = String(secs % 60).padStart(2, '0')
+    return `${m}:${s}`
+  }
 
   function getPrompt(q, idx) {
     return (
@@ -93,17 +130,17 @@ export default function TakeQuiz() {
     return opts.findIndex((o) => String(o).trim().toLowerCase() === cStr.toLowerCase())
   }
 
-  async function handleSubmit(e) {
-    e.preventDefault()
+  async function submitQuizNow(isTimeUp = false) {
     if (submitting) return
     setSubmitting(true)
     setErr('')
 
+    const currentAnswers = latestAnswersRef.current
     let score = 0
     const breakdown = questions.map((q, idx) => {
       const qKey = q.id ?? idx
       const opts = getOptions(q)
-      const chosenIdx = answers[qKey]
+      const chosenIdx = currentAnswers[qKey]
       const correctIdx = getCorrectIndex(q, opts)
       const isRight = chosenIdx !== undefined && chosenIdx === correctIdx
       if (isRight) score += 1
@@ -124,16 +161,14 @@ export default function TakeQuiz() {
     const total = questions.length
 
     if (uid) {
-      const payload = {
+      const { error: insErr } = await supabase.from('attempts').insert({
         quiz_id: id,
         student_id: uid,
         score,
         total,
-        answers
-      }
-      const { error: insErr } = await supabase.from('attempts').insert(payload)
+        answers: currentAnswers
+      })
       if (insErr) {
-        // Fallback if answers column is not present yet
         const { error: fallbackErr } = await supabase.from('attempts').insert({
           quiz_id: id,
           student_id: uid,
@@ -148,7 +183,11 @@ export default function TakeQuiz() {
     }
 
     setResult({ score, total, breakdown })
-    setSavedNotice('Your attempt and answers have been saved to your account.')
+    setSavedNotice(
+      isTimeUp
+        ? 'Time is up (05:00)! Your quiz was submitted and saved automatically.'
+        : 'Your attempt and answers have been saved to your account.'
+    )
     setSubmitting(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -157,21 +196,18 @@ export default function TakeQuiz() {
     if (!result || !quiz) return
     const pct = result.total > 0 ? Math.round((result.score / result.total) * 100) : 0
     const lines = [
-      `ELIMU APP - QUIZ REVIEW SHEET`,
+      'ELIMU APP - QUIZ REVIEW SHEET',
       `Quiz: ${quiz.title}`,
       `Score: ${result.score}/${result.total} (${pct}%)`,
       `Date: ${new Date().toLocaleString()}`,
-      `--------------------------------------------------`,
+      '--------------------------------------------------',
       ''
     ]
-
     result.breakdown.forEach((item) => {
       lines.push(`${item.number}. ${item.prompt}`)
       lines.push(`   Status: ${item.isRight ? 'CORRECT' : 'INCORRECT'}`)
       lines.push(`   Your Answer: ${item.chosenText}`)
-      if (!item.isRight) {
-        lines.push(`   Correct Answer: ${item.correctText}`)
-      }
+      if (!item.isRight) lines.push(`   Correct Answer: ${item.correctText}`)
       lines.push('')
     })
 
@@ -193,40 +229,30 @@ export default function TakeQuiz() {
     return (
       <div className="card">
         <div className="notice error">{err}</div>
-        <Link className="btn ghost sm" to="/quizzes" style={{ marginTop: '1rem' }}>← Back to Quizzes</Link>
+        <Link className="btn ghost sm" to="/quizzes" style={{ marginTop: '1rem' }}>Back to Quizzes</Link>
       </div>
     )
   }
 
   if (result) {
     const pct = result.total > 0 ? Math.round((result.score / result.total) * 100) : 0
-    const missedCount = result.total - result.score
-
     return (
       <>
         <div className="card">
-          <h2>{quiz.title} — Quiz Review</h2>
+          <h2>{quiz.title} - Quiz Review</h2>
           {savedNotice && <div className="notice ok" style={{ margin: '0.75rem 0' }}>{savedNotice}</div>}
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center', margin: '1rem 0' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center', margin: '1rem 0' }}>
             <div style={{ fontSize: '1.25rem' }}>
               Score: <b style={{ color: pct >= 50 ? '#0f5132' : '#dc2626' }}>{result.score}/{result.total} ({pct}%)</b>
             </div>
-            <span className="tag" style={{ background: '#ecfdf5', color: '#0f5132' }}>
-              Correct: {result.score}
-            </span>
-            <span className="tag" style={{ background: '#fef2f2', color: '#dc2626' }}>
-              Incorrect: {missedCount}
-            </span>
+            <span className="tag" style={{ background: '#ecfdf5', color: '#0f5132' }}>Correct: {result.score}</span>
+            <span className="tag" style={{ background: '#fef2f2', color: '#dc2626' }}>Incorrect: {result.total - result.score}</span>
           </div>
 
           <div className="actions" style={{ flexWrap: 'wrap', gap: '0.6rem' }}>
-            <button type="button" className="btn" onClick={downloadReviewFile}>
-              Save / Download Review
-            </button>
-            <button type="button" className="btn ghost" onClick={() => window.print()}>
-              Print / Save PDF
-            </button>
+            <button type="button" className="btn" onClick={downloadReviewFile}>Save / Download Review</button>
+            <button type="button" className="btn ghost" onClick={() => window.print()}>Print / Save PDF</button>
             <button
               type="button"
               className="btn ghost"
@@ -234,26 +260,20 @@ export default function TakeQuiz() {
                 setAnswers({})
                 setResult(null)
                 setSavedNotice('')
+                setSecondsLeft(QUIZ_SECONDS)
+                autoSubmittedRef.current = false
               }}
             >
               Retake Quiz
             </button>
-            <button type="button" className="btn ghost" onClick={() => navigate('/results')}>
-              All Results
-            </button>
+            <button type="button" className="btn ghost" onClick={() => navigate('/results')}>All Results</button>
           </div>
         </div>
 
         <h3 style={{ margin: '1.25rem 0 0.75rem' }}>Question-by-Question Review</h3>
 
         {result.breakdown.map((item) => (
-          <div
-            className="card"
-            key={item.qKey}
-            style={{
-              borderLeft: item.isRight ? '4px solid #0f5132' : '4px solid #dc2626'
-            }}
-          >
+          <div className="card" key={item.qKey} style={{ borderLeft: item.isRight ? '4px solid #0f5132' : '4px solid #dc2626' }}>
             <div className="row-between" style={{ marginBottom: '0.5rem' }}>
               <b>{item.number}. {item.prompt}</b>
               <span
@@ -264,7 +284,7 @@ export default function TakeQuiz() {
                   fontWeight: 700
                 }}
               >
-                {item.isRight ? '✓ Correct' : '✗ Incorrect'}
+                {item.isRight ? 'Correct' : 'Incorrect'}
               </span>
             </div>
 
@@ -272,7 +292,6 @@ export default function TakeQuiz() {
               {item.options.map((opt, oIdx) => {
                 const isUserChoice = oIdx === item.chosenIdx
                 const isRightOption = oIdx === item.correctIdx
-
                 let bg = '#ffffff'
                 let border = '1px solid #e5e7eb'
                 let labelTag = null
@@ -280,11 +299,11 @@ export default function TakeQuiz() {
                 if (isRightOption) {
                   bg = '#ecfdf5'
                   border = '1.5px solid #0f5132'
-                  labelTag = <b style={{ color: '#0f5132', marginLeft: 'auto' }}>✓ Correct Answer</b>
+                  labelTag = <b style={{ color: '#0f5132', marginLeft: 'auto' }}>Correct Answer</b>
                 } else if (isUserChoice && !item.isRight) {
                   bg = '#fef2f2'
                   border = '1.5px solid #dc2626'
-                  labelTag = <b style={{ color: '#dc2626', marginLeft: 'auto' }}>✗ Your Answer</b>
+                  labelTag = <b style={{ color: '#dc2626', marginLeft: 'auto' }}>Your Answer</b>
                 }
 
                 return (
@@ -309,7 +328,7 @@ export default function TakeQuiz() {
 
             {!item.isRight && (
               <p style={{ marginTop: '0.65rem', fontSize: '0.9rem', color: '#374151' }}>
-                <b>Your Answer:</b> <span style={{ color: '#dc2626' }}>{item.chosenText}</span> &nbsp;|&nbsp;{' '}
+                <b>Your Answer:</b> <span style={{ color: '#dc2626' }}>{item.chosenText}</span> |{' '}
                 <b>Correct Answer:</b> <span style={{ color: '#0f5132' }}>{item.correctText}</span>
               </p>
             )}
@@ -319,11 +338,49 @@ export default function TakeQuiz() {
     )
   }
 
+  const isLowTime = secondsLeft <= 60
+
   return (
-    <form onSubmit={handleSubmit}>
-      <div className="row-between" style={{ marginBottom: '1rem' }}>
-        <h2>{quiz.title}</h2>
-        <Link className="btn ghost sm" to="/quizzes">← Back</Link>
+    <form onSubmit={(e) => { e.preventDefault(); submitQuizNow(false) }}>
+      <div
+        className="card"
+        style={{
+          position: 'sticky',
+          top: '3.6rem',
+          zIndex: 25,
+          marginBottom: '1rem',
+          padding: '0.85rem 1rem',
+          background: isLowTime ? '#fef2f2' : '#ecfdf5',
+          border: isLowTime ? '2px solid #dc2626' : '2px solid #0f5132',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.6rem'
+        }}
+      >
+        <div>
+          <b style={{ display: 'block', color: '#111827', fontSize: '1rem' }}>{quiz.title}</b>
+          <small style={{ color: '#374151' }}>5-Minute Timed Quiz · {questions.length} Questions</small>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <span
+            style={{
+              display: 'inline-block',
+              padding: '0.45rem 0.9rem',
+              borderRadius: '999px',
+              background: isLowTime ? '#dc2626' : '#0f5132',
+              color: '#ffffff',
+              fontWeight: 800,
+              fontSize: '1.05rem',
+              letterSpacing: '0.03em'
+            }}
+          >
+            Time Remaining: {formatTime(secondsLeft)}
+          </span>
+          <Link className="btn ghost sm" to="/quizzes">Back</Link>
+        </div>
       </div>
 
       {err && <div className="notice error" style={{ marginBottom: '1rem' }}>{err}</div>}
