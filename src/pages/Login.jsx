@@ -183,7 +183,7 @@ export default function Login() {
           border: none !important;
           outline: none !important;
           box-shadow: none !important;
-          padding: 0.2rem 0.3rem;
+          padding: 0.25rem 0.4rem;
           cursor: pointer;
           font-family: inherit;
         }
@@ -262,16 +262,7 @@ export default function Login() {
         )}
 
         {mode === 'login' && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginTop: '0.45rem',
-              marginBottom: '0.2rem',
-              fontSize: '0.86rem'
-            }}
-          >
+          <div style={{ marginTop: '0.45rem', marginBottom: '0.2rem', fontSize: '0.86rem' }}>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', margin: 0, cursor: 'pointer', color: '#374151', fontWeight: 500 }}>
               <input
                 type="checkbox"
@@ -281,15 +272,6 @@ export default function Login() {
               />
               <span>Remember me</span>
             </label>
-
-            <button
-              type="button"
-              className="clean-text-btn"
-              style={{ color: '#0f5132', fontWeight: 600, fontSize: '0.86rem' }}
-              onClick={() => triggerPortalTransition('forgot', 'Opening Password Recovery...')}
-            >
-              Forgot password?
-            </button>
           </div>
         )}
 
@@ -297,7 +279,20 @@ export default function Login() {
           {loading ? 'Please wait...' : mode === 'login' ? 'Log In' : mode === 'register' ? 'Create Account' : 'Send Reset Link'}
         </button>
 
-        <div style={{ marginTop: '0.85rem', paddingTop: '0.75rem', borderTop: '1px solid #e5e7eb' }}>
+        {mode === 'login' && (
+          <div style={{ textAlign: 'center', margin: '0.65rem 0' }}>
+            <button
+              type="button"
+              className="clean-text-btn"
+              style={{ color: '#0f5132', fontWeight: 600, fontSize: '0.88rem' }}
+              onClick={() => triggerPortalTransition('forgot', 'Opening Password Recovery...')}
+            >
+              Forgot password?
+            </button>
+          </div>
+        )}
+
+        <div style={{ marginTop: mode === 'login' ? '0.2rem' : '0.85rem', paddingTop: '0.65rem', borderTop: '1px solid #e5e7eb' }}>
           {mode === 'login' ? (
             <button
               type="button"
