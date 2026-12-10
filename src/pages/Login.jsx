@@ -176,7 +176,7 @@ export default function Login() {
       <style>{`
         @keyframes pointBounce {
           0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-5px); }
+          50% { transform: translateY(-4px); }
         }
         .clean-text-btn {
           background: none !important;
@@ -189,6 +189,26 @@ export default function Login() {
         }
         .clean-text-btn:hover {
           text-decoration: underline;
+        }
+        .register-box-btn {
+          width: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.45rem;
+          padding: 0.68rem 0.9rem;
+          border-radius: 10px;
+          border: 1.5px solid #0f5132 !important;
+          background: #ecfdf5 !important;
+          color: #0f5132 !important;
+          font-weight: 700;
+          font-size: 0.92rem;
+          cursor: pointer;
+          box-shadow: 0 2px 6px rgba(15, 81, 50, 0.12);
+          transition: background 0.2s ease, transform 0.15s ease;
+        }
+        .register-box-btn:hover {
+          background: #d1fae5 !important;
         }
       `}</style>
 
@@ -277,20 +297,11 @@ export default function Login() {
           {loading ? 'Please wait...' : mode === 'login' ? 'Log In' : mode === 'register' ? 'Create Account' : 'Send Reset Link'}
         </button>
 
-        <div style={{ marginTop: '0.75rem', paddingTop: '0.7rem', borderTop: '1px solid #e5e7eb', textAlign: 'center' }}>
+        <div style={{ marginTop: '0.85rem', paddingTop: '0.75rem', borderTop: '1px solid #e5e7eb' }}>
           {mode === 'login' ? (
             <button
               type="button"
-              className="clean-text-btn"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.35rem',
-                color: '#0f5132',
-                fontWeight: 700,
-                fontSize: '0.94rem'
-              }}
+              className="register-box-btn"
               onClick={() => triggerPortalTransition('register', 'Opening Student Registration...')}
             >
               <span style={{ display: 'inline-block', fontSize: '1.15rem', animation: 'pointBounce 0.9s ease-in-out infinite' }}>
@@ -301,11 +312,10 @@ export default function Login() {
           ) : (
             <button
               type="button"
-              className="clean-text-btn"
-              style={{ color: '#0f5132', fontWeight: 700, fontSize: '0.92rem' }}
+              className="register-box-btn"
               onClick={() => triggerPortalTransition('login', 'Returning to Login Portal...')}
             >
-              ← Already have an account? Back to Log in
+              <span>← Already have an account? Back to Log in</span>
             </button>
           )}
         </div>
