@@ -11,8 +11,9 @@ export default function Login() {
   const [loaderLabel, setLoaderLabel] = useState('Loading Elimu E-Learning Portal...')
   const [fullName, setFullName] = useState('')
   const [regNo, setRegNo] = useState('')
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(() => localStorage.getItem('elimu_saved_email') || '')
   const [password, setPassword] = useState('')
+  const [rememberMe, setRememberMe] = useState(() => Boolean(localStorage.getItem('elimu_saved_email')))
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
 
@@ -52,6 +53,11 @@ export default function Login() {
       }
 
       if (mode === 'login') {
+        if (rememberMe) {
+          localStorage.setItem('elimu_saved_email', email.trim())
+        } else {
+          localStorage.removeItem('elimu_saved_email')
+        }
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password
@@ -177,7 +183,7 @@ export default function Login() {
           border: none !important;
           outline: none !important;
           box-shadow: none !important;
-          padding: 0.25rem 0.4rem;
+          padding: 0.2rem 0.3rem;
           cursor: pointer;
           font-family: inherit;
         }
@@ -235,16 +241,31 @@ export default function Login() {
           </>
         )}
 
-        <button className="btn" type="submit" disabled={loading} style={{ width: '100%', marginTop: '0.7rem' }}>
-          {loading ? 'Please wait...' : mode === 'login' ? 'Log In' : mode === 'register' ? 'Create Account' : 'Send Reset Link'}
-        </button>
-
         {mode === 'login' && (
-          <div style={{ textAlign: 'center', marginTop: '0.55rem' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginTop: '0.45rem',
+              marginBottom: '0.2rem',
+              fontSize: '0.86rem'
+            }}
+          >
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', margin: 0, cursor: 'pointer', color: '#374151', fontWeight: 500 }}>
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                style={{ width: 'auto', margin: 0 }}
+              />
+              <span>Remember me</span>
+            </label>
+
             <button
               type="button"
               className="clean-text-btn"
-              style={{ color: '#4b5563', fontSize: '0.88rem' }}
+              style={{ color: '#0f5132', fontWeight: 600, fontSize: '0.86rem' }}
               onClick={() => triggerPortalTransition('forgot', 'Opening Password Recovery...')}
             >
               Forgot password?
@@ -252,7 +273,11 @@ export default function Login() {
           </div>
         )}
 
-        <div style={{ marginTop: '0.7rem', paddingTop: '0.7rem', borderTop: '1px solid #e5e7eb', textAlign: 'center' }}>
+        <button className="btn" type="submit" disabled={loading} style={{ width: '100%', marginTop: '0.65rem' }}>
+          {loading ? 'Please wait...' : mode === 'login' ? 'Log In' : mode === 'register' ? 'Create Account' : 'Send Reset Link'}
+        </button>
+
+        <div style={{ marginTop: '0.75rem', paddingTop: '0.7rem', borderTop: '1px solid #e5e7eb', textAlign: 'center' }}>
           {mode === 'login' ? (
             <button
               type="button"
