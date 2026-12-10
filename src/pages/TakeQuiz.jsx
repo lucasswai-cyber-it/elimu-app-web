@@ -1,555 +1,365 @@
-﻿import MarkdownBody from '../components/MarkdownBody'
-import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+﻿import { useEffect, useRef, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 
-const QUIZ_SECONDS = 300
+const QUIZ_DURATION_SECONDS = 5 * 60
 const MAX_ATTEMPTS = 2
 
 export default function TakeQuiz() {
-  const { id } = useParams()
-  const navigate = useNavigate()
-  const [uid, setUid] = useState(null)
+  const params = useParams()
+  const quizId = params.id || params.quizId || Object.values(params)[0]
   const [quiz, setQuiz] = useState(null)
   const [questions, setQuestions] = useState([])
-  const [pastAttempts, setPastAttempts] = useState([])
-  const [hasStarted, setHasStarted] = useState(false)
   const [answers, setAnswers] = useState({})
-  const [secondsLeft, setSecondsLeft] = useState(QUIZ_SECONDS)
+  const [uid, setUid] = useState(null)
+  const [pastAttempts, setPastAttempts] = useState([])
+  const [started, setStarted] = useState(false)
+  const [timeLeft, setTimeLeft] = useState(QUIZ_DURATION_SECONDS)
   const [result, setResult] = useState(null)
-  const [submitting, setSubmitting] = useState(false)
-  const [savedNotice, setSavedNotice] = useState('')
-  const [err, setErr] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [errorMsg, setErrorMsg] = useState(null)
   const [loading, setLoading] = useState(true)
-  const autoSubmittedRef = useRef(false)
-  const latestAnswersRef = useRef({})
-
-  useEffect(() => {
-    latestAnswersRef.current = answers
-  }, [answers])
+  const submittedRef = useRef(false)
 
   useEffect(() => {
     async function load() {
+      setLoading(true)
+      setErrorMsg(null)
       const { data: authData } = await supabase.auth.getUser()
       const userId = authData?.user?.id || null
       setUid(userId)
 
-      const { data: qData, error: qErr } = await supabase
+      if (!quizId) {
+        setLoading(false)
+        return
+      }
+
+      const { data: qz, error: qzErr } = await supabase
         .from('quizzes')
         .select('*')
-        .eq('id', id)
+        .eq('id', quizId)
         .maybeSingle()
 
-      if (qErr || !qData) {
-        setErr(qErr?.message || 'Quiz not found.')
+      if (qzErr || !qz) {
+        setErrorMsg(qzErr?.message || 'Quiz not found.')
         setLoading(false)
         return
       }
-      setQuiz(qData)
+      setQuiz(qz)
 
-      const { data: qsData, error: qsErr } = await supabase
+      const { data: qs, error: qsErr } = await supabase
         .from('questions')
         .select('*')
-        .eq('quiz_id', id)
+        .eq('quiz_id', quizId)
 
       if (qsErr) {
-        setErr('Error loading questions: ' + qsErr.message)
-        setLoading(false)
-        return
+        setErrorMsg('Could not load questions: ' + qsErr.message)
       }
+      const sortedQs = (qs || []).sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0))
+      setQuestions(sortedQs)
 
       if (userId) {
-        const { data: attData } = await supabase
+        const { data: att } = await supabase
           .from('attempts')
           .select('*')
-          .eq('quiz_id', id)
+          .eq('quiz_id', quizId)
           .eq('student_id', userId)
-          .order('created_at', { ascending: true })
-        setPastAttempts(attData || [])
+          .order('created_at', { ascending: false })
+        setPastAttempts(att || [])
       }
 
-      const sorted = (qsData || []).sort((a, b) => (a.order_index ?? a.position ?? 0) - (b.order_index ?? b.position ?? 0))
-      setQuestions(sorted)
-      setSecondsLeft(QUIZ_SECONDS)
-      setHasStarted(false)
-      autoSubmittedRef.current = false
       setLoading(false)
     }
     load()
-  }, [id])
+  }, [quizId])
 
   useEffect(() => {
-    if (!hasStarted || loading || result || !quiz || questions.length === 0) return
-
+    if (!started || result) return
     const timer = setInterval(() => {
-      setSecondsLeft((prev) => {
+      setTimeLeft((prev) => {
         if (prev <= 1) {
           clearInterval(timer)
-          if (!autoSubmittedRef.current) {
-            autoSubmittedRef.current = true
-            submitQuizNow(true)
+          if (!submittedRef.current) {
+            handleSubmit(null, true)
           }
           return 0
         }
         return prev - 1
       })
     }, 1000)
-
     return () => clearInterval(timer)
-  }, [hasStarted, loading, result, quiz, questions.length])
+  }, [started, result])
 
-  function handleStartAttempt() {
+  function startAttempt() {
     if (pastAttempts.length >= MAX_ATTEMPTS) return
+    submittedRef.current = false
     setAnswers({})
     setResult(null)
-    setSavedNotice('')
-    setSecondsLeft(QUIZ_SECONDS)
-    autoSubmittedRef.current = false
-    setHasStarted(true)
+    setTimeLeft(QUIZ_DURATION_SECONDS)
+    setStarted(true)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  function formatTime(secs) {
-    const m = String(Math.floor(secs / 60)).padStart(2, '0')
-    const s = String(secs % 60).padStart(2, '0')
-    return `${m}:${s}`
-  }
+  async function handleSubmit(e, autoSubmitted = false) {
+    if (e) e.preventDefault()
+    if (submittedRef.current || saving) return
+    submittedRef.current = true
+    setSaving(true)
 
-  function getPrompt(q, idx) {
-    return (
-      q.question_text ||
-      q.question ||
-      q.body ||
-      q.text ||
-      q.title ||
-      q.content ||
-      q.statement ||
-      q.prompt ||
-      Object.entries(q).find(
-        ([k, v]) =>
-          typeof v === 'string' &&
-          v.trim().length > 3 &&
-          !['id', 'quiz_id', 'correct_answer', 'answer', 'correct_option', 'created_at', 'updated_at', 'option_a', 'option_b', 'option_c', 'option_d'].includes(k)
-      )?.[1] ||
-      `Question ${idx + 1}`
-    )
-  }
-
-  function getOptions(q) {
-    if (Array.isArray(q.options)) return q.options
-    if (typeof q.options === 'string') {
-      try {
-        const parsed = JSON.parse(q.options)
-        if (Array.isArray(parsed)) return parsed
-      } catch {}
-    }
-    return [q.option_a, q.option_b, q.option_c, q.option_d].filter((v) => v !== undefined && v !== null && v !== '')
-  }
-
-  function getCorrectIndex(q, opts) {
-    const correct = q.correct_answer ?? q.answer ?? q.correct_option ?? q.correct_index
-    if (correct === undefined || correct === null) return -1
-    if (typeof correct === 'number') return correct
-    const cStr = String(correct).trim()
-    if (/^[0-9]+$/.test(cStr)) return Number(cStr)
-    const letterMap = { a: 0, b: 1, c: 2, d: 3 }
-    if (cStr.toLowerCase() in letterMap) return letterMap[cStr.toLowerCase()]
-    return opts.findIndex((o) => String(o).trim().toLowerCase() === cStr.toLowerCase())
-  }
-
-  async function submitQuizNow(isTimeUp = false) {
-    if (submitting) return
-    setSubmitting(true)
-    setErr('')
-
-    const currentAnswers = latestAnswersRef.current
     let score = 0
     const breakdown = questions.map((q, idx) => {
-      const qKey = q.id ?? idx
-      const opts = getOptions(q)
-      const chosenIdx = currentAnswers[qKey]
-      const correctIdx = getCorrectIndex(q, opts)
-      const isRight = chosenIdx !== undefined && chosenIdx === correctIdx
-      if (isRight) score += 1
-
+      const chosen = answers[q.id] ?? ''
+      const correct = q.correct_answer ?? q.answer ?? ''
+      const isCorrect = String(chosen).trim().toLowerCase() === String(correct).trim().toLowerCase()
+      if (isCorrect) score += 1
       return {
-        qKey,
         number: idx + 1,
-        prompt: getPrompt(q, idx),
-        options: opts,
-        chosenIdx,
-        chosenText: chosenIdx !== undefined && opts[chosenIdx] !== undefined ? opts[chosenIdx] : 'Not answered',
-        correctIdx,
-        correctText: correctIdx >= 0 && opts[correctIdx] !== undefined ? opts[correctIdx] : 'N/A',
-        isRight
+        question: q.question_text || q.prompt || q.question || '',
+        chosen: chosen || 'Not answered',
+        correct,
+        isCorrect
       }
     })
 
     const total = questions.length
+    const percent = total > 0 ? Math.round((score / total) * 100) : 0
 
-    if (uid) {
-      const { data: inserted, error: insErr } = await supabase
-        .from('attempts')
-        .insert({
-          quiz_id: id,
-          student_id: uid,
-          score,
-          total,
-          answers: currentAnswers
-        })
-        .select()
-
-      if (insErr) {
-        const { data: fbData, error: fallbackErr } = await supabase
-          .from('attempts')
-          .insert({
-            quiz_id: id,
-            student_id: uid,
-            score,
-            total
-          })
-          .select()
-        if (fallbackErr) {
-          setSubmitting(false)
-          return setErr('Failed to save score: ' + fallbackErr.message)
-        }
-        setPastAttempts((prev) => [...prev, ...(fbData || [{ score, total }])])
-      } else {
-        setPastAttempts((prev) => [...prev, ...(inserted || [{ score, total }])])
-      }
+    if (uid && quiz) {
+      await supabase.from('attempts').insert({
+        quiz_id: quiz.id,
+        student_id: uid,
+        score,
+        total,
+        answers
+      })
     }
 
-    setResult({ score, total, breakdown })
-    setSavedNotice(
-      isTimeUp
-        ? 'Time is up (05:00)! Your quiz attempt was submitted automatically.'
-        : 'Your attempt and answers have been saved to your account.'
-    )
-    setSubmitting(false)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    const summary = {
+      score,
+      total,
+      percent,
+      autoSubmitted,
+      breakdown,
+      attemptNumber: pastAttempts.length + 1
+    }
+    setResult(summary)
+    setPastAttempts((prev) => [{ id: Date.now(), score, total, created_at: new Date().toISOString() }, ...prev])
+    setStarted(false)
+    setSaving(false)
   }
 
-  function downloadReviewFile() {
+  function downloadReviewSheet() {
     if (!result || !quiz) return
-    const pct = result.total > 0 ? Math.round((result.score / result.total) * 100) : 0
     const lines = [
-      'ELIMU APP - QUIZ REVIEW SHEET',
+      `ELIMU APP - QUIZ REVIEW SHEET`,
       `Quiz: ${quiz.title}`,
-      `Score: ${result.score}/${result.total} (${pct}%)`,
-      `Attempts Used: ${pastAttempts.length}/${MAX_ATTEMPTS}`,
+      `Attempt: ${result.attemptNumber} of ${MAX_ATTEMPTS}`,
+      `Score: ${result.score} / ${result.total} (${result.percent}%)`,
       `Date: ${new Date().toLocaleString()}`,
-      '--------------------------------------------------',
-      ''
+      `--------------------------------------------------`,
+      ...result.breakdown.map(
+        (b) =>
+          `Q${b.number}: ${b.question}\nYour Answer: ${b.chosen}\nCorrect Answer: ${b.correct}\nStatus: ${b.isCorrect ? 'CORRECT' : 'INCORRECT'}\n`
+      )
     ]
-    result.breakdown.forEach((item) => {
-      lines.push(`${item.number}. ${item.prompt}`)
-      lines.push(`   Status: ${item.isRight ? 'CORRECT' : 'INCORRECT'}`)
-      lines.push(`   Your Answer: ${item.chosenText}`)
-      if (!item.isRight) lines.push(`   Correct Answer: ${item.correctText}`)
-      lines.push('')
-    })
-
     const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `${quiz.title.replace(/[^a-z0-9]+/gi, '_')}_Review.txt`
-    document.body.appendChild(a)
+    a.download = `${(quiz.title || 'quiz').replace(/\s+/g, '_')}_review.txt`
     a.click()
-    document.body.removeChild(a)
     URL.revokeObjectURL(url)
-    setSavedNotice('Review sheet downloaded to your device!')
   }
 
-  if (loading) return <div className="center-note">Loading quiz details...</div>
-
-  if (err && !quiz) {
+  if (loading) return <div className="center-note">Loading quiz...</div>
+  if (!quiz) {
     return (
       <div className="card">
-        <div className="notice error">{err}</div>
-        <Link className="btn ghost sm" to="/quizzes" style={{ marginTop: '1rem' }}>Back to Quizzes</Link>
+        <p>{errorMsg || 'Quiz not found.'}</p>
+        <Link className="btn ghost sm" to="/quizzes">← Back to Quizzes</Link>
       </div>
     )
   }
 
   const attemptsUsed = pastAttempts.length
-  const attemptsLeft = Math.max(0, MAX_ATTEMPTS - attemptsUsed)
+  const attemptsRemaining = Math.max(0, MAX_ATTEMPTS - attemptsUsed)
+  const mins = String(Math.floor(timeLeft / 60)).padStart(2, '0')
+  const secs = String(timeLeft % 60).padStart(2, '0')
 
-  // PRE-ATTEMPT SCREEN (Before "Start Attempt" is clicked)
-  if (!hasStarted && !result) {
+  if (result) {
     return (
-      <div className="card" style={{ maxWidth: '580px', margin: '1rem auto' }}>
-        <div className="row-between" style={{ marginBottom: '0.75rem' }}>
-          <span className="tag" style={{ background: '#ecfdf5', color: '#0f5132', fontWeight: 700 }}>
-            Quiz Assessment
-          </span>
-          <Link className="btn ghost sm" to="/quizzes">Back to Quizzes</Link>
+      <div className="card" style={{ maxWidth: '800px', margin: '0 auto' }}>
+        <div className="row-between" style={{ marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <h2 style={{ margin: 0, color: '#0f5132' }}>Quiz Results: {quiz.title}</h2>
+          <Link className="btn ghost sm" to="/quizzes">← All Quizzes</Link>
         </div>
 
-        <h2 style={{ marginBottom: '0.5rem' }}>{quiz.title}</h2>
-        {quiz.description && <p style={{ color: '#4b5563', marginBottom: '1rem' }}>{quiz.description}</p>}
-
-        <div
-          style={{
-            background: '#f9fafb',
-            border: '1px solid #e5e7eb',
-            borderRadius: '12px',
-            padding: '1rem',
-            marginBottom: '1rem',
-            display: 'grid',
-            gap: '0.5rem'
-          }}
-        >
-          <div><b>Attempts allowed:</b> {MAX_ATTEMPTS}</div>
-          <div><b>Attempts used:</b> {attemptsUsed} of {MAX_ATTEMPTS} ({attemptsLeft} remaining)</div>
-          <div><b>Time limit:</b> 5 minutes (countdown starts when you click Start Attempt)</div>
-          <div><b>Total questions:</b> {questions.length}</div>
-        </div>
-
-        {pastAttempts.length > 0 && (
-          <div style={{ marginBottom: '1rem' }}>
-            <b>Your Previous Attempts:</b>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.4rem' }}>
-              {pastAttempts.map((att, idx) => (
-                <div
-                  key={att.id || idx}
-                  style={{
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '8px',
-                    background: '#ecfdf5',
-                    border: '1px solid #a7f3d0',
-                    display: 'flex',
-                    justifyContent: 'space-between'
-                  }}
-                >
-                  <span>Attempt {idx + 1}</span>
-                  <b>Score: {att.score}/{att.total}</b>
-                </div>
-              ))}
-            </div>
+        {result.autoSubmitted && (
+          <div className="notice warn" style={{ marginBottom: '0.75rem' }}>
+            Time expired (05:00). Your quiz was submitted automatically.
           </div>
         )}
 
-        {attemptsLeft <= 0 ? (
-          <div className="notice error">
-            You have reached the maximum of {MAX_ATTEMPTS} attempts for this quiz. No more attempts are allowed.
+        <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '12px', padding: '1rem', marginBottom: '1rem' }}>
+          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f5132' }}>
+            Score: {result.score} / {result.total} ({result.percent}%)
           </div>
-        ) : questions.length === 0 ? (
-          <div className="notice error">This quiz has no questions available yet.</div>
-        ) : (
-          <button
-            type="button"
-            className="btn"
-            onClick={handleStartAttempt}
-            style={{ width: '100%', padding: '0.8rem', fontSize: '1rem' }}
-          >
-            Start Attempt (Attempt {attemptsUsed + 1} of {MAX_ATTEMPTS})
+          <small style={{ color: '#374151' }}>
+            Attempts used: {attemptsUsed} of {MAX_ATTEMPTS} ({attemptsRemaining} remaining)
+          </small>
+        </div>
+
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
+          <button type="button" className="btn ghost sm" onClick={downloadReviewSheet}>
+            ⬇ Download Review (.txt)
           </button>
+          <button type="button" className="btn ghost sm" onClick={() => window.print()}>
+            🖨 Print / Save PDF
+          </button>
+          {attemptsRemaining > 0 && (
+            <button type="button" className="btn sm" onClick={startAttempt}>
+              Re-attempt Quiz ({attemptsRemaining} left)
+            </button>
+          )}
+        </div>
+
+        <h3 style={{ marginBottom: '0.75rem' }}>Question-by-Question Review</h3>
+        <div style={{ display: 'grid', gap: '0.75rem' }}>
+          {result.breakdown.map((b) => (
+            <div
+              key={b.number}
+              style={{
+                padding: '0.85rem',
+                borderRadius: '10px',
+                border: b.isCorrect ? '1px solid #a7f3d0' : '1px solid #fecaca',
+                background: b.isCorrect ? '#f0fdf4' : '#fef2f2'
+              }}
+            >
+              <div style={{ fontWeight: 700, marginBottom: '0.35rem' }}>
+                {b.number}. {b.question}
+              </div>
+              <div style={{ fontSize: '0.9rem' }}>
+                Your Answer: <strong>{b.chosen}</strong> {b.isCorrect ? '✅' : '❌'}
+              </div>
+              {!b.isCorrect && (
+                <div style={{ fontSize: '0.9rem', color: '#0f5132', marginTop: '0.2rem' }}>
+                  Correct Answer: <strong>{b.correct}</strong>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  if (!started) {
+    return (
+      <div className="card" style={{ maxWidth: '640px', margin: '0 auto' }}>
+        <div className="row-between" style={{ marginBottom: '0.75rem' }}>
+          <span className="tag" style={{ background: '#ecfdf5', color: '#0f5132', fontWeight: 700 }}>
+            Quiz Overview
+          </span>
+          <Link className="btn ghost sm" to="/quizzes">← Back to Quizzes</Link>
+        </div>
+
+        <h2 style={{ marginBottom: '0.4rem' }}>{quiz.title}</h2>
+        {quiz.description && <p style={{ color: '#4b5563', marginBottom: '1rem' }}>{quiz.description}</p>}
+
+        {errorMsg && <div className="notice error" style={{ marginBottom: '0.75rem' }}>{errorMsg}</div>}
+
+        <div style={{ background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '1rem', marginBottom: '1rem' }}>
+          <p style={{ margin: '0.25rem 0' }}><strong>Questions:</strong> {questions.length}</p>
+          <p style={{ margin: '0.25rem 0' }}><strong>Time Limit:</strong> 5 Minutes (05:00)</p>
+          <p style={{ margin: '0.25rem 0' }}><strong>Attempts Allowed:</strong> {MAX_ATTEMPTS} maximum</p>
+          <p style={{ margin: '0.25rem 0' }}><strong>Attempts Used:</strong> {attemptsUsed} of {MAX_ATTEMPTS}</p>
+        </div>
+
+        {questions.length === 0 ? (
+          <div className="notice warn">No questions have been added to this quiz yet.</div>
+        ) : attemptsRemaining > 0 ? (
+          <button type="button" className="btn" style={{ width: '100%' }} onClick={startAttempt}>
+            Start Attempt ({attemptsRemaining} {attemptsRemaining === 1 ? 'attempt' : 'attempts'} left)
+          </button>
+        ) : (
+          <div className="notice error">
+            Maximum attempts reached ({MAX_ATTEMPTS}/{MAX_ATTEMPTS}). You can no longer attempt this quiz.
+          </div>
         )}
       </div>
     )
   }
 
-  // POST-SUBMISSION REVIEW SCREEN
-  if (result) {
-    const pct = result.total > 0 ? Math.round((result.score / result.total) * 100) : 0
-    return (
-      <>
-        <div className="card">
-          <h2>{quiz.title} - Quiz Review</h2>
-          {savedNotice && <div className="notice ok" style={{ margin: '0.75rem 0' }}>{savedNotice}</div>}
+  return (
+    <form className="card" onSubmit={(e) => handleSubmit(e, false)} style={{ maxWidth: '800px', margin: '0 auto' }}>
+      <div
+        className="row-between"
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 10,
+          background: timeLeft <= 60 ? '#fef2f2' : '#ecfdf5',
+          border: timeLeft <= 60 ? '1px solid #fca5a5' : '1px solid #a7f3d0',
+          padding: '0.7rem 1rem',
+          borderRadius: '10px',
+          marginBottom: '1rem'
+        }}
+      >
+        <strong style={{ color: '#111827' }}>{quiz.title}</strong>
+        <span style={{ fontWeight: 800, color: timeLeft <= 60 ? '#dc2626' : '#0f5132' }}>
+          ⏱ Time Remaining: {mins}:{secs}
+        </span>
+      </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center', margin: '1rem 0' }}>
-            <div style={{ fontSize: '1.25rem' }}>
-              Score: <b style={{ color: pct >= 50 ? '#0f5132' : '#dc2626' }}>{result.score}/{result.total} ({pct}%)</b>
-            </div>
-            <span className="tag" style={{ background: '#ecfdf5', color: '#0f5132' }}>Correct: {result.score}</span>
-            <span className="tag" style={{ background: '#fef2f2', color: '#dc2626' }}>Incorrect: {result.total - result.score}</span>
-            <span className="tag">Attempts: {attemptsUsed}/{MAX_ATTEMPTS}</span>
-          </div>
+      {questions.map((q, idx) => {
+        const opts = Array.isArray(q.options)
+          ? q.options
+          : typeof q.options === 'string'
+          ? JSON.parse(q.options || '[]')
+          : [q.option_a, q.option_b, q.option_c, q.option_d].filter(Boolean)
 
-          <div className="actions" style={{ flexWrap: 'wrap', gap: '0.6rem' }}>
-            <button type="button" className="btn" onClick={downloadReviewFile}>Save / Download Review</button>
-            <button type="button" className="btn ghost" onClick={() => window.print()}>Print / Save PDF</button>
-            {attemptsLeft > 0 ? (
-              <button
-                type="button"
-                className="btn ghost"
-                onClick={() => {
-                  setResult(null)
-                  setHasStarted(false)
-                }}
-              >
-                Re-attempt Quiz ({attemptsLeft} left)
-              </button>
-            ) : (
-              <span className="tag" style={{ background: '#fef2f2', color: '#dc2626' }}>
-                Max Attempts Used (2/2)
-              </span>
-            )}
-            <button type="button" className="btn ghost" onClick={() => navigate('/results')}>All Results</button>
-          </div>
-        </div>
-
-        <h3 style={{ margin: '1.25rem 0 0.75rem' }}>Question-by-Question Review</h3>
-
-        {result.breakdown.map((item) => (
-          <div className="card" key={item.qKey} style={{ borderLeft: item.isRight ? '4px solid #0f5132' : '4px solid #dc2626' }}>
-            <div className="row-between" style={{ marginBottom: '0.5rem' }}>
-              <b>{item.number}. {item.prompt}</b>
-              <span
-                className="tag"
-                style={{
-                  background: item.isRight ? '#ecfdf5' : '#fef2f2',
-                  color: item.isRight ? '#0f5132' : '#dc2626',
-                  fontWeight: 700
-                }}
-              >
-                {item.isRight ? 'Correct' : 'Incorrect'}
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.5rem' }}>
-              {item.options.map((opt, oIdx) => {
-                const isUserChoice = oIdx === item.chosenIdx
-                const isRightOption = oIdx === item.correctIdx
-                let bg = '#ffffff'
-                let border = '1px solid #e5e7eb'
-                let labelTag = null
-
-                if (isRightOption) {
-                  bg = '#ecfdf5'
-                  border = '1.5px solid #0f5132'
-                  labelTag = <b style={{ color: '#0f5132', marginLeft: 'auto' }}>Correct Answer</b>
-                } else if (isUserChoice && !item.isRight) {
-                  bg = '#fef2f2'
-                  border = '1.5px solid #dc2626'
-                  labelTag = <b style={{ color: '#dc2626', marginLeft: 'auto' }}>Your Answer</b>
-                }
-
+        return (
+          <div key={q.id} style={{ marginBottom: '1.25rem', paddingBottom: '1rem', borderBottom: '1px solid #e5e7eb' }}>
+            <p style={{ fontWeight: 700, marginBottom: '0.5rem' }}>
+              {idx + 1}. {q.question_text || q.prompt || q.question}
+            </p>
+            <div style={{ display: 'grid', gap: '0.45rem' }}>
+              {opts.map((opt, oIdx) => {
+                const label = typeof opt === 'string' ? opt : opt?.text || opt?.label || String(opt)
+                const checked = answers[q.id] === label
                 return (
-                  <div
+                  <label
                     key={oIdx}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '0.5rem',
+                      gap: '0.55rem',
                       padding: '0.55rem 0.75rem',
                       borderRadius: '8px',
-                      background: bg,
-                      border
+                      border: checked ? '2px solid #0f5132' : '1px solid #d1d5db',
+                      background: checked ? '#ecfdf5' : '#ffffff',
+                      cursor: 'pointer',
+                      fontWeight: 500
                     }}
                   >
-                    <span>{opt}</span>
-                    {labelTag}
-                  </div>
+                    <input
+                      type="radio"
+                      name={`q_${q.id}`}
+                      checked={checked}
+                      onChange={() => setAnswers((prev) => ({ ...prev, [q.id]: label }))}
+                    />
+                    <span>{label}</span>
+                  </label>
                 )
               })}
-            </div>
-
-            {!item.isRight && (
-              <p style={{ marginTop: '0.65rem', fontSize: '0.9rem', color: '#374151' }}>
-                <b>Your Answer:</b> <span style={{ color: '#dc2626' }}>{item.chosenText}</span> |{' '}
-                <b>Correct Answer:</b> <span style={{ color: '#0f5132' }}>{item.correctText}</span>
-              </p>
-            )}
-          </div>
-        ))}
-      </>
-    )
-  }
-
-  // ACTIVE QUIZ ATTEMPT SCREEN (Countdown running)
-  const isLowTime = secondsLeft <= 60
-
-  return (
-    <form onSubmit={(e) => { e.preventDefault(); submitQuizNow(false) }}>
-      <div
-        className="card"
-        style={{
-          position: 'sticky',
-          top: '3.6rem',
-          zIndex: 25,
-          marginBottom: '1rem',
-          padding: '0.85rem 1rem',
-          background: isLowTime ? '#fef2f2' : '#ecfdf5',
-          border: isLowTime ? '2px solid #dc2626' : '2px solid #0f5132',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.6rem'
-        }}
-      >
-        <div>
-          <b style={{ display: 'block', color: '#111827', fontSize: '1rem' }}>{quiz.title}</b>
-          <small style={{ color: '#374151' }}>Attempt {attemptsUsed + 1} of {MAX_ATTEMPTS} · {questions.length} Questions</small>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <span
-            style={{
-              display: 'inline-block',
-              padding: '0.45rem 0.9rem',
-              borderRadius: '999px',
-              background: isLowTime ? '#dc2626' : '#0f5132',
-              color: '#ffffff',
-              fontWeight: 800,
-              fontSize: '1.05rem',
-              letterSpacing: '0.03em'
-            }}
-          >
-            Time Remaining: {formatTime(secondsLeft)}
-          </span>
-        </div>
-      </div>
-
-      {err && <div className="notice error" style={{ marginBottom: '1rem' }}>{err}</div>}
-
-      {questions.map((q, idx) => {
-        const qKey = q.id ?? idx
-        const opts = getOptions(q)
-        const prompt = getPrompt(q, idx)
-
-        return (
-          <div className="card" key={qKey}>
-            <p><b>{idx + 1}. {prompt}</b></p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.75rem' }}>
-              {opts.map((opt, oIdx) => (
-                <label
-                  key={oIdx}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.6rem',
-                    padding: '0.6rem 0.75rem',
-                    borderRadius: '8px',
-                    border: answers[qKey] === oIdx ? '1.5px solid #0f5132' : '1px solid #e5e7eb',
-                    background: answers[qKey] === oIdx ? '#ecfdf5' : '#fff',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <input
-                    type="radio"
-                    name={`q-${qKey}`}
-                    checked={answers[qKey] === oIdx}
-                    onChange={() => setAnswers((prev) => ({ ...prev, [qKey]: oIdx }))}
-                  />
-                  <span>{opt}</span>
-                </label>
-              ))}
             </div>
           </div>
         )
       })}
 
-      <div className="actions" style={{ marginTop: '1rem' }}>
-        <button type="submit" className="btn" disabled={submitting}>
-          {submitting ? 'Submitting Attempt...' : 'Submit Attempt'}
-        </button>
-      </div>
+      <button type="submit" className="btn" disabled={saving} style={{ width: '100%' }}>
+        {saving ? 'Submitting Quiz...' : 'Submit Quiz'}
+      </button>
     </form>
   )
 }
-
-
