@@ -88,7 +88,7 @@ export default function Quizzes() {
               <div>
                 <b>{q.title}</b>
                 <small style={{ display: 'block', marginTop: '0.2rem' }}>
-                  {classesMap[q.class_id] || 'All classes'} · {q.duration_minutes || 15} min
+                  {classesMap[q.class_id] || 'All classes'} · 5 min · Max 2 Attempts
                   {q.note_id && notesMap[q.note_id] ? ` · Note: ${notesMap[q.note_id]}` : ''}
                 </small>
               </div>
@@ -114,3 +114,4 @@ export default function Quizzes() {
     </>
   )
 }
+
