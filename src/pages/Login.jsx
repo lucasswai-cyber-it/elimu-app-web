@@ -8,7 +8,7 @@ export default function Login() {
   const { session } = useAuth()
   const [mode, setMode] = useState('login')
   const [switchingView, setSwitchingView] = useState(true)
-  const [loaderLabel, setLoaderLabel] = useState('Loading Elimu Learning Portal...')
+  const [loaderLabel, setLoaderLabel] = useState('Loading Elimu E-Learning Portal...')
   const [fullName, setFullName] = useState('')
   const [regNo, setRegNo] = useState('')
   const [email, setEmail] = useState('')
@@ -21,7 +21,7 @@ export default function Login() {
   }, [session, navigate])
 
   useEffect(() => {
-    const timer = setTimeout(() => setSwitchingView(false), 1100)
+    const timer = setTimeout(() => setSwitchingView(false), 1500)
     return () => clearTimeout(timer)
   }, [])
 
@@ -32,7 +32,7 @@ export default function Login() {
     setTimeout(() => {
       setMode(targetMode)
       setSwitchingView(false)
-    }, 1100)
+    }, 1200)
   }
 
   async function handleSubmit(e) {
@@ -101,14 +101,14 @@ export default function Login() {
             100% { transform: rotate(360deg); }
           }
           @keyframes portalProgress {
-            0% { width: 12%; }
+            0% { width: 10%; }
             60% { width: 78%; }
             100% { width: 100%; }
           }
         `}</style>
         <div
           style={{
-            background: 'rgba(255, 255, 255, 0.96)',
+            background: '#ffffff',
             borderRadius: '18px',
             padding: '2rem 1.5rem',
             width: '100%',
@@ -117,7 +117,7 @@ export default function Login() {
             boxShadow: '0 20px 45px rgba(0, 0, 0, 0.25)'
           }}
         >
-          <div style={{ position: 'relative', width: '64px', height: '64px', margin: '0 auto 1rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ position: 'relative', width: '68px', height: '68px', margin: '0 auto 1rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <div
               style={{
                 position: 'absolute',
@@ -129,13 +129,13 @@ export default function Login() {
                 animation: 'portalSpin 0.9s linear infinite'
               }}
             />
-            <span style={{ fontSize: '1.7rem' }}>🎓</span>
+            <span style={{ fontSize: '1.8rem' }}>🎓</span>
           </div>
 
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.08em', color: '#0f5132', textTransform: 'uppercase' }}>
-            Elimu E-Learning System
+          <div style={{ fontSize: '0.76rem', fontWeight: 800, letterSpacing: '0.08em', color: '#0f5132', textTransform: 'uppercase' }}>
+            Elimu E-Learning Platform
           </div>
-          <h3 style={{ margin: '0.3rem 0', color: '#111827', fontSize: '1.1rem' }}>{loaderLabel}</h3>
+          <h3 style={{ margin: '0.35rem 0', color: '#111827', fontSize: '1.12rem' }}>{loaderLabel}</h3>
           <p style={{ fontSize: '0.84rem', color: '#6b7280', marginBottom: '1rem' }}>
             Please wait while we prepare your academic workspace...
           </p>
@@ -146,7 +146,7 @@ export default function Login() {
                 height: '100%',
                 background: 'linear-gradient(90deg, #0f5132, #d97706)',
                 borderRadius: '999px',
-                animation: 'portalProgress 1.1s ease-out forwards'
+                animation: 'portalProgress 1.4s ease-out forwards'
               }}
             />
           </div>
@@ -168,10 +168,9 @@ export default function Login() {
       }}
     >
       <style>{`
-        @keyframes handTapPulse {
+        @keyframes handTapBounce {
           0%, 100% { transform: translateY(0) scale(1); }
-          45% { transform: translateY(-6px) scale(1.15); }
-          75% { transform: translateY(2px) scale(0.95); }
+          50% { transform: translateY(-6px) scale(1.16); }
         }
       `}</style>
 
@@ -181,19 +180,44 @@ export default function Login() {
         style={{
           width: '100%',
           maxWidth: '410px',
-          background: 'rgba(255, 255, 255, 0.97)',
+          background: '#ffffff',
           borderRadius: '18px',
           padding: '1.35rem 1.4rem',
           boxShadow: '0 20px 45px rgba(0, 0, 0, 0.25)'
         }}
       >
-        <div style={{ textAlign: 'center', marginBottom: '0.85rem' }}>
+        <div style={{ textAlign: 'center', marginBottom: '0.75rem' }}>
           <div style={{ fontSize: '1.75rem', lineHeight: 1.1 }}>🎓</div>
           <h2 style={{ margin: '0.15rem 0', color: '#0f5132', fontSize: '1.35rem' }}>Elimu App</h2>
           <small style={{ color: '#6b7280' }}>
             {mode === 'login' ? 'Log in to your account' : mode === 'register' ? 'Student Registration Portal' : 'Reset your password'}
           </small>
         </div>
+
+        {mode === 'login' && (
+          <div style={{ textAlign: 'center', marginBottom: '0.75rem' }}>
+            <button
+              type="button"
+              onClick={() => triggerPortalTransition('register', 'Opening Student Registration...')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                padding: '0.4rem 0.95rem',
+                borderRadius: '999px',
+                background: '#ecfdf5',
+                border: '1.5px solid #0f5132',
+                color: '#0f5132',
+                fontSize: '0.84rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                animation: 'handTapBounce 1s ease-in-out infinite'
+              }}
+            >
+              <span style={{ fontSize: '1.15rem' }}>👆</span> New student? Tap here to register
+            </button>
+          </div>
+        )}
 
         {msg && <div className={`notice ${msg.type}`} style={{ marginBottom: '0.75rem' }}>{msg.text}</div>}
 
@@ -228,18 +252,18 @@ export default function Login() {
         </button>
 
         {mode === 'login' && (
-          <div style={{ textAlign: 'center', marginTop: '0.55rem' }}>
+          <div style={{ textAlign: 'center', marginTop: '0.5rem' }}>
             <button type="button" className="link-btn" onClick={() => triggerPortalTransition('forgot', 'Opening Password Recovery...')}>
               Forgot password?
             </button>
           </div>
         )}
 
-        <div style={{ marginTop: '0.75rem', paddingTop: '0.7rem', borderTop: '1px solid #e5e7eb', textAlign: 'center' }}>
+        <div style={{ marginTop: '0.65rem', paddingTop: '0.6rem', borderTop: '1px solid #e5e7eb', textAlign: 'center' }}>
           <button
             type="button"
             className="link-btn"
-            style={{ fontWeight: 700, color: '#0f5132', fontSize: '0.95rem' }}
+            style={{ fontWeight: 700, color: '#0f5132', fontSize: '0.94rem' }}
             onClick={() =>
               mode === 'login'
                 ? triggerPortalTransition('register', 'Opening Student Registration...')
@@ -248,33 +272,8 @@ export default function Login() {
           >
             {mode === 'login' ? "Don't have an account? Register here" : 'Already have an account? Back to Log in'}
           </button>
-
-          {mode === 'login' && (
-            <div style={{ marginTop: '0.4rem' }}>
-              <span
-                onClick={() => triggerPortalTransition('register', 'Opening Student Registration...')}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  padding: '0.3rem 0.8rem',
-                  borderRadius: '999px',
-                  background: '#ecfdf5',
-                  border: '1.5px solid #0f5132',
-                  color: '#0f5132',
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  animation: 'handTapPulse 1.05s ease-in-out infinite'
-                }}
-              >
-                <span style={{ fontSize: '1.15rem' }}>👆</span> Tap here to register
-              </span>
-            </div>
-          )}
         </div>
       </form>
     </div>
   )
 }
-
