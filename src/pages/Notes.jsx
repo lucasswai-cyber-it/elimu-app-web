@@ -110,7 +110,7 @@ export default function Notes() {
                     <>
                       {isRead && <span className="tag">✓ Completed</span>}
                       <Link className="btn sm" to={`/notes/${n.id}`}>
-                        {isRead ? 'Read tena' : 'Read Notes'}
+                        {isRead ? 'Read Again' : 'Read Notes'}
                       </Link>
                     </>
                   )}
@@ -123,6 +123,7 @@ export default function Notes() {
     </>
   )
 }
+
 
 
 
