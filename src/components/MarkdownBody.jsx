@@ -31,7 +31,6 @@ export default function MarkdownBody({ content }) {
       continue
     }
 
-    // Markdown Table (| col1 | col2 |)
     if (line.startsWith('|') && line.endsWith('|')) {
       const tableLines = []
       while (i < lines.length && lines[i].trim().startsWith('|') && lines[i].trim().endsWith('|')) {
@@ -74,7 +73,6 @@ export default function MarkdownBody({ content }) {
       continue
     }
 
-    // Headings (#, ##, ###, ####)
     if (/^#{1,6}\s*/.test(line)) {
       const heading = cleanStars(line.replace(/^#{1,6}\s*/, ''))
       blocks.push(
@@ -96,7 +94,6 @@ export default function MarkdownBody({ content }) {
       continue
     }
 
-    // Bullet points (*, -, •)
     if (/^(\*|-|•)\s+/.test(line)) {
       const item = line.replace(/^(\*|-|•)\s+/, '')
       blocks.push(
@@ -109,7 +106,6 @@ export default function MarkdownBody({ content }) {
       continue
     }
 
-    // Numbered list (1., 2., etc.)
     const numMatch = line.match(/^(\d+\.)\s+(.*)/)
     if (numMatch) {
       blocks.push(
@@ -122,7 +118,6 @@ export default function MarkdownBody({ content }) {
       continue
     }
 
-    // Normal paragraph
     blocks.push(
       <p key={`p-${i}`} style={{ marginBottom: '0.6rem' }}>
         {formatInline(line)}

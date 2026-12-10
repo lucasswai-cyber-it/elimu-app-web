@@ -1,84 +1,49 @@
-﻿import MarkdownBody from '../components/MarkdownBody'
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+﻿import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
-
-function parseBold(text) {
-  const parts = String(text).split(/(\*\*[^*]+\*\*)/g)
-  return parts.map((p, i) => {
-    if (p.startsWith('**') && p.endsWith('**')) {
-      return <strong key={i} style={{ color: '#0f5132' }}>{p.slice(2, -2)}</strong>
-    }
-    return p.replace(/\*/g, '')
-  })
-}
-
-export function CleanNoteView({ text }) {
-  if (!text) return null
-  const lines = String(text).split(/\r?\n/)
-
-  return (
-    <div style={{ lineHeight: 1.75, color: '#1f2937', fontSize: '1rem' }}>
-      {lines.map((raw, idx) => {
-        const line = raw.trim()
-        if (!line) return <div key={idx} style={{ height: '0.6rem' }} />
-
-        if (/^#{1,4}\s+/.test(line)) {
-          const heading = line.replace(/^#{1,4}\s+/, '').replace(/\*/g, '')
-          return (
-            <h3
-              key={idx}
-              style={{
-                color: '#0f5132',
-                marginTop: '1.25rem',
-                marginBottom: '0.45rem',
-                fontSize: '1.15rem',
-                borderBottom: '1px solid #d1fae5',
-                paddingBottom: '0.25rem'
-              }}
-            >
-              {heading}
-            </h3>
-          )
-        }
-
-        if (/^(\*|-|•)\s+/.test(line)) {
-          const item = line.replace(/^(\*|-|•)\s+/, '')
-          return (
-            <div key={idx} style={{ display: 'flex', gap: '0.55rem', marginBottom: '0.45rem', paddingLeft: '0.4rem' }}>
-              <span style={{ color: '#0f5132', fontWeight: 800 }}>•</span>
-              <span>{parseBold(item)}</span>
-            </div>
-          )
-        }
-
-        return (
-          <p key={idx} style={{ marginBottom: '0.6rem' }}>
-            {parseBold(line)}
-          </p>
-        )
-      })}
-    </div>
-  )
-}
+import MarkdownBody from '../components/MarkdownBody'
 
 export default function NoteDetail() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const [note, setNote] = useState(null)
+  const [subjectNotes, setSubjectNotes] = useState([])
   const [completed, setCompleted] = useState(false)
   const [uid, setUid] = useState(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     async function load() {
+      setLoading(true)
       const { data: authData } = await supabase.auth.getUser()
       const userId = authData?.user?.id || null
       setUid(userId)
 
-      const { data } = await supabase.from('notes').select('*, subjects(name)').eq('id', id).maybeSingle()
-      setNote(data || null)
+      const { data } = await supabase
+        .from('notes')
+        .select('*, subjects(name)')
+        .eq('id', id)
+        .maybeSingle()
 
-      if (userId && data) {
+      if (!data) {
+        setNote(null)
+        setLoading(false)
+        return
+      }
+      setNote(data)
+
+      // Pakia kurasa/modules zote za somo hili ili mtu abonyeze Previous / Next
+      let query = supabase.from('notes').select('id, title, subject_id, created_at')
+      if (data.subject_id) {
+        query = query.eq('subject_id', data.subject_id)
+      }
+      const { data: siblings } = await query.order('created_at', { ascending: true })
+      const ordered = (siblings || []).sort((a, b) =>
+        String(a.title || '').localeCompare(String(b.title || ''), undefined, { numeric: true })
+      )
+      setSubjectNotes(ordered)
+
+      if (userId) {
         const { data: readRow } = await supabase
           .from('note_reads')
           .select('id')
@@ -87,10 +52,20 @@ export default function NoteDetail() {
           .maybeSingle()
         setCompleted(Boolean(readRow))
       }
+
       setLoading(false)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     }
     load()
   }, [id])
+
+  async function markAndGo(targetId) {
+    if (uid && note && !completed) {
+      await supabase.from('note_reads').upsert({ note_id: id, student_id: uid })
+      setCompleted(true)
+    }
+    navigate(`/notes/${targetId}`)
+  }
 
   async function toggleCompleted() {
     if (!uid || !note) return
@@ -103,31 +78,125 @@ export default function NoteDetail() {
     }
   }
 
-  if (loading) return <div className="center-note">Loading study module...</div>
-  if (!note) return <div className="card"><p>Note not found.</p><Link className="btn ghost sm" to="/notes">Back to Notes</Link></div>
+  if (loading) return <div className="center-note">Loading study page...</div>
+  if (!note) {
+    return (
+      <div className="card">
+        <p>Study page not found.</p>
+        <Link className="btn ghost sm" to="/notes">← Back to Notes</Link>
+      </div>
+    )
+  }
 
+  const currentIndex = subjectNotes.findIndex((item) => String(item.id) === String(note.id))
+  const totalPages = subjectNotes.length > 0 ? subjectNotes.length : 1
+  const currentPage = currentIndex >= 0 ? currentIndex + 1 : 1
+  const prevNote = currentIndex > 0 ? subjectNotes[currentIndex - 1] : null
+  const nextNote = currentIndex >= 0 && currentIndex < subjectNotes.length - 1 ? subjectNotes[currentIndex + 1] : null
+  const progressPct = Math.round((currentPage / totalPages) * 100)
   const bodyText = note.content || note.body || note.text || note.description || ''
 
   return (
     <div className="card" style={{ maxWidth: '820px', margin: '0 auto' }}>
-      <div className="row-between" style={{ marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-        <span className="tag" style={{ background: '#ecfdf5', color: '#0f5132', fontWeight: 700 }}>
-          {note.subjects?.name || 'Study Module'}
-        </span>
-        <Link className="btn ghost sm" to="/notes">← Back to Notes</Link>
+      <div className="row-between" style={{ marginBottom: '0.65rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <span className="tag" style={{ background: '#ecfdf5', color: '#0f5132', fontWeight: 700 }}>
+            {note.subjects?.name || 'Subject'}
+          </span>
+          <span className="tag" style={{ background: '#f3f4f6', color: '#111827', fontWeight: 700 }}>
+            Page {currentPage} of {totalPages}
+          </span>
+        </div>
+        <Link className="btn ghost sm" to="/notes">← All Subjects</Link>
+      </div>
+
+      {/* Progress Bar ya Kurasa za Somo */}
+      <div style={{ width: '100%', height: '6px', background: '#e5e7eb', borderRadius: '999px', overflow: 'hidden', marginBottom: '1rem' }}>
+        <div style={{ width: `${progressPct}%`, height: '100%', background: '#0f5132', transition: 'width 0.3s ease' }} />
       </div>
 
       <h2 style={{ color: '#111827', marginBottom: '0.75rem' }}>{note.title}</h2>
-      <CleanNoteView text={bodyText} />
+
+      <MarkdownBody content={bodyText} />
 
       <hr style={{ border: 0, borderTop: '1px solid #e5e7eb', margin: '1.5rem 0 1rem' }} />
-      <div className="row-between" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
-        <button type="button" className={completed ? 'btn ghost' : 'btn'} onClick={toggleCompleted}>
-          {completed ? '✓ Marked as Completed' : 'Mark as Completed'}
+
+      {/* Vitufe vya Previous na Next Page */}
+      <div className="row-between" style={{ flexWrap: 'wrap', gap: '0.6rem', marginBottom: '1rem' }}>
+        {prevNote ? (
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => navigate(`/notes/${prevNote.id}`)}
+          >
+            ← Previous Page
+          </button>
+        ) : (
+          <Link className="btn ghost" to="/notes">
+            ← Back to List
+          </Link>
+        )}
+
+        <button
+          type="button"
+          className={completed ? 'btn ghost sm' : 'btn ghost sm'}
+          onClick={toggleCompleted}
+          style={{ borderColor: completed ? '#0f5132' : undefined, color: completed ? '#0f5132' : undefined }}
+        >
+          {completed ? '✓ Completed' : 'Mark Page Read'}
         </button>
-        <Link className="btn ghost" to="/quizzes">Practice Quizzes →</Link>
+
+        {nextNote ? (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => markAndGo(nextNote.id)}
+          >
+            Next Page →
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn"
+            onClick={async () => {
+              if (uid && note && !completed) {
+                await supabase.from('note_reads').upsert({ note_id: id, student_id: uid })
+              }
+              navigate('/quizzes')
+            }}
+          >
+            ✓ Finish & Take Quiz →
+          </button>
+        )}
       </div>
+
+      {/* Namba za Kurasa (1, 2, 3...) */}
+      {totalPages > 1 && (
+        <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '0.4rem', paddingTop: '0.5rem' }}>
+          {subjectNotes.map((item, idx) => {
+            const isCurrent = String(item.id) === String(note.id)
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => navigate(`/notes/${item.id}`)}
+                style={{
+                  minWidth: '34px',
+                  height: '34px',
+                  borderRadius: '8px',
+                  border: isCurrent ? '2px solid #0f5132' : '1px solid #d1d5db',
+                  background: isCurrent ? '#0f5132' : '#ffffff',
+                  color: isCurrent ? '#ffffff' : '#374151',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                {idx + 1}
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
-
