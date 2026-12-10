@@ -208,12 +208,41 @@ export default function Login() {
               ? "Don't have an account? Register here"
               : 'Already have an account? Back to Log in'}
           </button>
-          {mode === 'login' && (<div className="tap-hand-hint"><span style={{ fontSize: '1.2rem' }}>👆</span> Tap here to create your account</div>)}
+          {mode === 'login' && (
+            <div style={{ marginTop: '0.5rem', textAlign: 'center' }}>
+              <style>{`
+                @keyframes handTapPulse {
+                  0%, 100% { transform: translateY(0) scale(1); }
+                  45% { transform: translateY(-7px) scale(1.12); }
+                  75% { transform: translateY(2px) scale(0.95); }
+                }
+              `}</style>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  padding: '0.3rem 0.75rem',
+                  borderRadius: '999px',
+                  background: '#ecfdf5',
+                  border: '1px solid #a7f3d0',
+                  color: '#0f5132',
+                  fontSize: '0.85rem',
+                  fontWeight: 700,
+                  animation: 'handTapPulse 1.1s ease-in-out infinite'
+                }}
+              >
+                <span style={{ fontSize: '1.2rem' }}>👆</span> Tap above to create your account
+              </span>
+            </div>
+          )}
+          
         </div>
       </form>
     </div>
   )
 }
+
 
 
 
