@@ -208,12 +208,13 @@ export default function Login() {
               ? "Don't have an account? Register here"
               : 'Already have an account? Back to Log in'}
           </button>
-          <div className="tap-hand-hint"><span style={{ fontSize: '1.15rem' }}>👆</span> Tap here to create your account</div>
+          {mode === 'login' && (<div className="tap-hand-hint"><span style={{ fontSize: '1.2rem' }}>👆</span> Tap here to create your account</div>)}
         </div>
       </form>
     </div>
   )
 }
+
 
 
 
