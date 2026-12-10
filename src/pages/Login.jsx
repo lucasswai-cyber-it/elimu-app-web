@@ -6,7 +6,7 @@ import { useAuth } from '../auth.jsx'
 export default function Login() {
   const navigate = useNavigate()
   const { session } = useAuth()
-  const [mode, setMode] = useState('login') // 'login' | 'register' | 'forgot'
+  const [mode, setMode] = useState('login')
   const [switchingView, setSwitchingView] = useState(true)
   const [loaderLabel, setLoaderLabel] = useState('Loading Elimu Learning Portal...')
   const [fullName, setFullName] = useState('')
@@ -61,7 +61,6 @@ export default function Login() {
         return
       }
 
-      // Register
       const { error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
@@ -74,10 +73,7 @@ export default function Login() {
         }
       })
       if (error) throw error
-      setMsg({
-        type: 'ok',
-        text: 'Account created! Check your email to verify, then log in.'
-      })
+      setMsg({ type: 'ok', text: 'Account created! Check your email to verify, then log in.' })
       setMode('login')
     } catch (err) {
       setMsg({ type: 'error', text: err.message || 'Authentication failed.' })
@@ -91,7 +87,7 @@ export default function Login() {
       <div
         className="auth-wrap"
         style={{
-          minHeight: '100vh',
+          minHeight: '100dvh',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -113,26 +109,15 @@ export default function Login() {
         <div
           style={{
             background: 'rgba(255, 255, 255, 0.96)',
-            backdropFilter: 'blur(14px)',
             borderRadius: '18px',
-            padding: '2.25rem 2rem',
+            padding: '2rem 1.5rem',
             width: '100%',
-            maxWidth: '390px',
+            maxWidth: '380px',
             textAlign: 'center',
             boxShadow: '0 20px 45px rgba(0, 0, 0, 0.25)'
           }}
         >
-          <div
-            style={{
-              position: 'relative',
-              width: '68px',
-              height: '68px',
-              margin: '0 auto 1.1rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-          >
+          <div style={{ position: 'relative', width: '64px', height: '64px', margin: '0 auto 1rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <div
               style={{
                 position: 'absolute',
@@ -144,16 +129,14 @@ export default function Login() {
                 animation: 'portalSpin 0.9s linear infinite'
               }}
             />
-            <span style={{ fontSize: '1.75rem' }}>🎓</span>
+            <span style={{ fontSize: '1.7rem' }}>🎓</span>
           </div>
 
-          <div style={{ fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.08em', color: '#0f5132', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.08em', color: '#0f5132', textTransform: 'uppercase' }}>
             Elimu E-Learning System
           </div>
-          <h3 style={{ margin: '0.35rem 0 0.4rem', color: '#111827', fontSize: '1.15rem' }}>
-            {loaderLabel}
-          </h3>
-          <p style={{ fontSize: '0.85rem', color: '#6b7280', marginBottom: '1.1rem' }}>
+          <h3 style={{ margin: '0.3rem 0', color: '#111827', fontSize: '1.1rem' }}>{loaderLabel}</h3>
+          <p style={{ fontSize: '0.84rem', color: '#6b7280', marginBottom: '1rem' }}>
             Please wait while we prepare your academic workspace...
           </p>
 
@@ -176,18 +159,18 @@ export default function Login() {
     <div
       className="auth-wrap"
       style={{
-        minHeight: '100vh',
+        minHeight: '100dvh',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         background: 'linear-gradient(135deg, #063722 0%, #0f5132 55%, #146c43 100%)',
-        padding: '1rem'
+        padding: '0.85rem'
       }}
     >
       <style>{`
         @keyframes handTapPulse {
           0%, 100% { transform: translateY(0) scale(1); }
-          45% { transform: translateY(-7px) scale(1.12); }
+          45% { transform: translateY(-6px) scale(1.15); }
           75% { transform: translateY(2px) scale(0.95); }
         }
       `}</style>
@@ -197,62 +180,34 @@ export default function Login() {
         onSubmit={handleSubmit}
         style={{
           width: '100%',
-          maxWidth: '420px',
-          background: 'rgba(255, 255, 255, 0.96)',
-          backdropFilter: 'blur(14px)',
+          maxWidth: '410px',
+          background: 'rgba(255, 255, 255, 0.97)',
           borderRadius: '18px',
-          padding: '2rem',
+          padding: '1.35rem 1.4rem',
           boxShadow: '0 20px 45px rgba(0, 0, 0, 0.25)'
         }}
       >
-        <div style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
-          <div style={{ fontSize: '2rem', marginBottom: '0.25rem' }}>🎓</div>
-          <h2 style={{ margin: 0, color: '#0f5132' }}>Elimu App</h2>
+        <div style={{ textAlign: 'center', marginBottom: '0.85rem' }}>
+          <div style={{ fontSize: '1.75rem', lineHeight: 1.1 }}>🎓</div>
+          <h2 style={{ margin: '0.15rem 0', color: '#0f5132', fontSize: '1.35rem' }}>Elimu App</h2>
           <small style={{ color: '#6b7280' }}>
-            {mode === 'login'
-              ? 'Log in to your account'
-              : mode === 'register'
-                ? 'Student Registration Portal'
-                : 'Reset your password'}
+            {mode === 'login' ? 'Log in to your account' : mode === 'register' ? 'Student Registration Portal' : 'Reset your password'}
           </small>
         </div>
 
-        {msg && (
-          <div className={`notice ${msg.type}`} style={{ marginBottom: '1rem' }}>
-            {msg.text}
-          </div>
-        )}
+        {msg && <div className={`notice ${msg.type}`} style={{ marginBottom: '0.75rem' }}>{msg.text}</div>}
 
         {mode === 'register' && (
           <>
             <label>Full Name</label>
-            <input
-              type="text"
-              placeholder="e.g. Nelson Novath"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              required
-            />
-
+            <input type="text" placeholder="e.g. Nelson Novath" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
             <label>Registration Number</label>
-            <input
-              type="text"
-              placeholder="e.g. BCS-01-0045-2025"
-              value={regNo}
-              onChange={(e) => setRegNo(e.target.value)}
-              required
-            />
+            <input type="text" placeholder="e.g. BCS-01-0045-2025" value={regNo} onChange={(e) => setRegNo(e.target.value)} required />
           </>
         )}
 
         <label>Email Address</label>
-        <input
-          type="email"
-          placeholder="student@example.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
+        <input type="email" placeholder="student@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
 
         {mode !== 'forgot' && (
           <>
@@ -268,64 +223,52 @@ export default function Login() {
           </>
         )}
 
-        <button className="btn" type="submit" disabled={loading} style={{ width: '100%', marginTop: '0.75rem' }}>
-          {loading
-            ? 'Please wait...'
-            : mode === 'login'
-              ? 'Log In'
-              : mode === 'register'
-                ? 'Create Account'
-                : 'Send Reset Link'}
+        <button className="btn" type="submit" disabled={loading} style={{ width: '100%', marginTop: '0.65rem' }}>
+          {loading ? 'Please wait...' : mode === 'login' ? 'Log In' : mode === 'register' ? 'Create Account' : 'Send Reset Link'}
         </button>
 
         {mode === 'login' && (
-          <div style={{ textAlign: 'center', marginTop: '0.75rem' }}>
-            <button
-              type="button"
-              className="link-btn"
-              onClick={() => triggerPortalTransition('forgot', 'Opening Password Recovery...')}
-            >
+          <div style={{ textAlign: 'center', marginTop: '0.55rem' }}>
+            <button type="button" className="link-btn" onClick={() => triggerPortalTransition('forgot', 'Opening Password Recovery...')}>
               Forgot password?
             </button>
           </div>
         )}
 
-        <hr style={{ border: 0, borderTop: '1px solid #e5e7eb', margin: '1rem 0' }} />
-
-        <div style={{ textAlign: 'center' }}>
+        <div style={{ marginTop: '0.75rem', paddingTop: '0.7rem', borderTop: '1px solid #e5e7eb', textAlign: 'center' }}>
           <button
             type="button"
             className="link-btn"
-            style={{ fontWeight: 700, color: '#0f5132' }}
+            style={{ fontWeight: 700, color: '#0f5132', fontSize: '0.95rem' }}
             onClick={() =>
               mode === 'login'
                 ? triggerPortalTransition('register', 'Opening Student Registration...')
                 : triggerPortalTransition('login', 'Returning to Login Portal...')
             }
           >
-            {mode === 'login'
-              ? "Don't have an account? Register here"
-              : 'Already have an account? Back to Log in'}
+            {mode === 'login' ? "Don't have an account? Register here" : 'Already have an account? Back to Log in'}
           </button>
 
           {mode === 'login' && (
-            <div style={{ marginTop: '0.55rem' }}>
+            <div style={{ marginTop: '0.4rem' }}>
               <span
+                onClick={() => triggerPortalTransition('register', 'Opening Student Registration...')}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '0.35rem',
-                  padding: '0.32rem 0.8rem',
+                  padding: '0.3rem 0.8rem',
                   borderRadius: '999px',
                   background: '#ecfdf5',
-                  border: '1px solid #a7f3d0',
+                  border: '1.5px solid #0f5132',
                   color: '#0f5132',
-                  fontSize: '0.84rem',
+                  fontSize: '0.82rem',
                   fontWeight: 700,
-                  animation: 'handTapPulse 1.1s ease-in-out infinite'
+                  cursor: 'pointer',
+                  animation: 'handTapPulse 1.05s ease-in-out infinite'
                 }}
               >
-                <span style={{ fontSize: '1.2rem' }}>👆</span> Tap above to create your account
+                <span style={{ fontSize: '1.15rem' }}>👆</span> Tap here to register
               </span>
             </div>
           )}
