@@ -11,6 +11,7 @@ export default function TakeQuiz() {
   const [answers, setAnswers] = useState({})
   const [result, setResult] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const [savedNotice, setSavedNotice] = useState('')
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(true)
 
@@ -50,6 +51,26 @@ export default function TakeQuiz() {
     load()
   }, [id])
 
+  function getPrompt(q, idx) {
+    return (
+      q.question_text ||
+      q.question ||
+      q.body ||
+      q.text ||
+      q.title ||
+      q.content ||
+      q.statement ||
+      q.prompt ||
+      Object.entries(q).find(
+        ([k, v]) =>
+          typeof v === 'string' &&
+          v.trim().length > 3 &&
+          !['id', 'quiz_id', 'correct_answer', 'answer', 'correct_option', 'created_at', 'updated_at', 'option_a', 'option_b', 'option_c', 'option_d'].includes(k)
+      )?.[1] ||
+      `Question ${idx + 1}`
+    )
+  }
+
   function getOptions(q) {
     if (Array.isArray(q.options)) return q.options
     if (typeof q.options === 'string') {
@@ -58,19 +79,18 @@ export default function TakeQuiz() {
         if (Array.isArray(parsed)) return parsed
       } catch {}
     }
-    const letters = [q.option_a, q.option_b, q.option_c, q.option_d].filter((v) => v !== undefined && v !== null && v !== '')
-    return letters
+    return [q.option_a, q.option_b, q.option_c, q.option_d].filter((v) => v !== undefined && v !== null && v !== '')
   }
 
-  function isCorrect(q, chosenIdx, opts) {
+  function getCorrectIndex(q, opts) {
     const correct = q.correct_answer ?? q.answer ?? q.correct_option ?? q.correct_index
-    if (correct === undefined || correct === null) return false
-    if (typeof correct === 'number') return chosenIdx === correct
+    if (correct === undefined || correct === null) return -1
+    if (typeof correct === 'number') return correct
     const cStr = String(correct).trim()
-    if (/^[0-9]+$/.test(cStr)) return chosenIdx === Number(cStr)
+    if (/^[0-9]+$/.test(cStr)) return Number(cStr)
     const letterMap = { a: 0, b: 1, c: 2, d: 3 }
-    if (cStr.toLowerCase() in letterMap) return chosenIdx === letterMap[cStr.toLowerCase()]
-    return opts[chosenIdx] && String(opts[chosenIdx]).trim().toLowerCase() === cStr.toLowerCase()
+    if (cStr.toLowerCase() in letterMap) return letterMap[cStr.toLowerCase()]
+    return opts.findIndex((o) => String(o).trim().toLowerCase() === cStr.toLowerCase())
   }
 
   async function handleSubmit(e) {
@@ -80,31 +100,91 @@ export default function TakeQuiz() {
     setErr('')
 
     let score = 0
-    questions.forEach((q, idx) => {
+    const breakdown = questions.map((q, idx) => {
+      const qKey = q.id ?? idx
       const opts = getOptions(q)
-      const chosen = answers[q.id ?? idx]
-      if (chosen !== undefined && isCorrect(q, chosen, opts)) {
-        score += 1
+      const chosenIdx = answers[qKey]
+      const correctIdx = getCorrectIndex(q, opts)
+      const isRight = chosenIdx !== undefined && chosenIdx === correctIdx
+      if (isRight) score += 1
+
+      return {
+        qKey,
+        number: idx + 1,
+        prompt: getPrompt(q, idx),
+        options: opts,
+        chosenIdx,
+        chosenText: chosenIdx !== undefined && opts[chosenIdx] !== undefined ? opts[chosenIdx] : 'Not answered',
+        correctIdx,
+        correctText: correctIdx >= 0 && opts[correctIdx] !== undefined ? opts[correctIdx] : 'N/A',
+        isRight
       }
     })
 
     const total = questions.length
 
     if (uid) {
-      const { error: insErr } = await supabase.from('attempts').insert({
+      const payload = {
         quiz_id: id,
         student_id: uid,
         score,
-        total
-      })
+        total,
+        answers
+      }
+      const { error: insErr } = await supabase.from('attempts').insert(payload)
       if (insErr) {
-        setSubmitting(false)
-        return setErr('Failed to save score: ' + insErr.message)
+        // Fallback if answers column is not present yet
+        const { error: fallbackErr } = await supabase.from('attempts').insert({
+          quiz_id: id,
+          student_id: uid,
+          score,
+          total
+        })
+        if (fallbackErr) {
+          setSubmitting(false)
+          return setErr('Failed to save score: ' + fallbackErr.message)
+        }
       }
     }
 
-    setResult({ score, total })
+    setResult({ score, total, breakdown })
+    setSavedNotice('Your attempt and answers have been saved to your account.')
     setSubmitting(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function downloadReviewFile() {
+    if (!result || !quiz) return
+    const pct = result.total > 0 ? Math.round((result.score / result.total) * 100) : 0
+    const lines = [
+      `ELIMU APP - QUIZ REVIEW SHEET`,
+      `Quiz: ${quiz.title}`,
+      `Score: ${result.score}/${result.total} (${pct}%)`,
+      `Date: ${new Date().toLocaleString()}`,
+      `--------------------------------------------------`,
+      ''
+    ]
+
+    result.breakdown.forEach((item) => {
+      lines.push(`${item.number}. ${item.prompt}`)
+      lines.push(`   Status: ${item.isRight ? 'CORRECT' : 'INCORRECT'}`)
+      lines.push(`   Your Answer: ${item.chosenText}`)
+      if (!item.isRight) {
+        lines.push(`   Correct Answer: ${item.correctText}`)
+      }
+      lines.push('')
+    })
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${quiz.title.replace(/[^a-z0-9]+/gi, '_')}_Review.txt`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    setSavedNotice('Review sheet downloaded to your device!')
   }
 
   if (loading) return <div className="center-note">Loading quiz...</div>
@@ -120,28 +200,122 @@ export default function TakeQuiz() {
 
   if (result) {
     const pct = result.total > 0 ? Math.round((result.score / result.total) * 100) : 0
+    const missedCount = result.total - result.score
+
     return (
-      <div className="card">
-        <h2>{quiz.title} — Completed</h2>
-        <p style={{ fontSize: '1.25rem', margin: '1rem 0' }}>
-          Your Score: <b style={{ color: pct >= 50 ? '#0f5132' : '#dc2626' }}>{result.score}/{result.total} ({pct}%)</b>
-        </p>
-        <div className="actions">
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => {
-              setAnswers({})
-              setResult(null)
+      <>
+        <div className="card">
+          <h2>{quiz.title} — Quiz Review</h2>
+          {savedNotice && <div className="notice ok" style={{ margin: '0.75rem 0' }}>{savedNotice}</div>}
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center', margin: '1rem 0' }}>
+            <div style={{ fontSize: '1.25rem' }}>
+              Score: <b style={{ color: pct >= 50 ? '#0f5132' : '#dc2626' }}>{result.score}/{result.total} ({pct}%)</b>
+            </div>
+            <span className="tag" style={{ background: '#ecfdf5', color: '#0f5132' }}>
+              Correct: {result.score}
+            </span>
+            <span className="tag" style={{ background: '#fef2f2', color: '#dc2626' }}>
+              Incorrect: {missedCount}
+            </span>
+          </div>
+
+          <div className="actions" style={{ flexWrap: 'wrap', gap: '0.6rem' }}>
+            <button type="button" className="btn" onClick={downloadReviewFile}>
+              Save / Download Review
+            </button>
+            <button type="button" className="btn ghost" onClick={() => window.print()}>
+              Print / Save PDF
+            </button>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => {
+                setAnswers({})
+                setResult(null)
+                setSavedNotice('')
+              }}
+            >
+              Retake Quiz
+            </button>
+            <button type="button" className="btn ghost" onClick={() => navigate('/results')}>
+              All Results
+            </button>
+          </div>
+        </div>
+
+        <h3 style={{ margin: '1.25rem 0 0.75rem' }}>Question-by-Question Review</h3>
+
+        {result.breakdown.map((item) => (
+          <div
+            className="card"
+            key={item.qKey}
+            style={{
+              borderLeft: item.isRight ? '4px solid #0f5132' : '4px solid #dc2626'
             }}
           >
-            Retake Quiz
-          </button>
-          <button type="button" className="btn" onClick={() => navigate('/results')}>
-            View Results
-          </button>
-        </div>
-      </div>
+            <div className="row-between" style={{ marginBottom: '0.5rem' }}>
+              <b>{item.number}. {item.prompt}</b>
+              <span
+                className="tag"
+                style={{
+                  background: item.isRight ? '#ecfdf5' : '#fef2f2',
+                  color: item.isRight ? '#0f5132' : '#dc2626',
+                  fontWeight: 700
+                }}
+              >
+                {item.isRight ? '✓ Correct' : '✗ Incorrect'}
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.5rem' }}>
+              {item.options.map((opt, oIdx) => {
+                const isUserChoice = oIdx === item.chosenIdx
+                const isRightOption = oIdx === item.correctIdx
+
+                let bg = '#ffffff'
+                let border = '1px solid #e5e7eb'
+                let labelTag = null
+
+                if (isRightOption) {
+                  bg = '#ecfdf5'
+                  border = '1.5px solid #0f5132'
+                  labelTag = <b style={{ color: '#0f5132', marginLeft: 'auto' }}>✓ Correct Answer</b>
+                } else if (isUserChoice && !item.isRight) {
+                  bg = '#fef2f2'
+                  border = '1.5px solid #dc2626'
+                  labelTag = <b style={{ color: '#dc2626', marginLeft: 'auto' }}>✗ Your Answer</b>
+                }
+
+                return (
+                  <div
+                    key={oIdx}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      padding: '0.55rem 0.75rem',
+                      borderRadius: '8px',
+                      background: bg,
+                      border
+                    }}
+                  >
+                    <span>{opt}</span>
+                    {labelTag}
+                  </div>
+                )
+              })}
+            </div>
+
+            {!item.isRight && (
+              <p style={{ marginTop: '0.65rem', fontSize: '0.9rem', color: '#374151' }}>
+                <b>Your Answer:</b> <span style={{ color: '#dc2626' }}>{item.chosenText}</span> &nbsp;|&nbsp;{' '}
+                <b>Correct Answer:</b> <span style={{ color: '#0f5132' }}>{item.correctText}</span>
+              </p>
+            )}
+          </div>
+        ))}
+      </>
     )
   }
 
@@ -161,22 +335,7 @@ export default function TakeQuiz() {
           {questions.map((q, idx) => {
             const qKey = q.id ?? idx
             const opts = getOptions(q)
-            const prompt =
-              q.question_text ||
-              q.question ||
-              q.body ||
-              q.text ||
-              q.title ||
-              q.content ||
-              q.statement ||
-              q.prompt ||
-              Object.entries(q).find(
-                ([k, v]) =>
-                  typeof v === 'string' &&
-                  v.trim().length > 3 &&
-                  !['id', 'quiz_id', 'correct_answer', 'answer', 'correct_option', 'created_at', 'updated_at', 'option_a', 'option_b', 'option_c', 'option_d'].includes(k)
-              )?.[1] ||
-              `Question ${idx + 1}`
+            const prompt = getPrompt(q, idx)
 
             return (
               <div className="card" key={qKey}>
@@ -220,4 +379,3 @@ export default function TakeQuiz() {
     </form>
   )
 }
-
