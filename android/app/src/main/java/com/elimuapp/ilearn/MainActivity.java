@@ -1,14 +1,40 @@
-package com.elimuapp.ilearn;
+﻿package com.elimuapp.ilearn;
 
 import android.os.Bundle;
-import androidx.activity.EdgeToEdge;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
+    public void onCreate(Bundle savedInstanceState) {
+        getWindow().setFlags(
+            WindowManager.LayoutParams.FLAG_SECURE,
+            WindowManager.LayoutParams.FLAG_SECURE
+        );
         super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
+
+        WebView webView = getBridge().getWebView();
+        webView.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void setSecureScreen(final boolean secure) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (secure) {
+                            getWindow().setFlags(
+                                WindowManager.LayoutParams.FLAG_SECURE,
+                                WindowManager.LayoutParams.FLAG_SECURE
+                            );
+                        } else {
+                            getWindow().clearFlags(
+                                WindowManager.LayoutParams.FLAG_SECURE
+                            );
+                        }
+                    }
+                });
+            }
+        }, "AndroidSecurity");
     }
 }
