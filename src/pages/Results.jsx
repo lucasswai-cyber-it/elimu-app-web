@@ -1,6 +1,7 @@
 ﻿import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
+import CertificateModal from '../components/CertificateModal'
 
 export default function Results() {
   const [attempts, setAttempts] = useState([])
@@ -9,6 +10,7 @@ export default function Results() {
   const [role, setRole] = useState('student')
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(true)
+  const [certData, setCertData] = useState(null)
 
   useEffect(() => {
     async function load() {
@@ -81,19 +83,31 @@ export default function Results() {
           const dateStr = a.created_at || a.submitted_at
             ? new Date(a.created_at || a.submitted_at).toLocaleString()
             : ''
+          const quizTitle = quizzesMap[a.quiz_id] || 'Quiz'
+          const studentName = studentsMap[a.student_id] || 'Registered Student'
           return (
-            <div className="card row-between" key={a.id}>
+            <div className="card row-between" key={a.id} style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
               <div>
-                <b>{quizzesMap[a.quiz_id] || 'Quiz'}</b>
+                <b>{quizTitle}</b>
                 <small style={{ display: 'block', marginTop: '0.2rem' }}>
-                  {role !== 'student' ? `${studentsMap[a.student_id] || 'Student'} · ` : ''}
+                  {role !== 'student' ? `${studentName} · ` : ''}
                   {pct}% {dateStr ? `· ${dateStr}` : ''}
                 </small>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                 <b style={{ color: pct >= 50 ? '#0f5132' : '#dc2626' }}>
                   {a.score}/{a.total}
                 </b>
+                {pct >= 70 && (
+                  <button
+                    type="button"
+                    className="btn sm"
+                    style={{ backgroundColor: '#1d4ed8' }}
+                    onClick={() => setCertData({ studentName, courseTitle: quizTitle, scorePercent: pct })}
+                  >
+                    Certificate
+                  </button>
+                )}
                 <Link className="btn ghost sm" to={`/quizzes/${a.quiz_id}`}>
                   Retake
                 </Link>
@@ -102,7 +116,15 @@ export default function Results() {
           )
         })
       )}
+
+      {certData && (
+        <CertificateModal
+          studentName={certData.studentName}
+          courseTitle={certData.courseTitle}
+          scorePercent={certData.scorePercent}
+          onClose={() => setCertData(null)}
+        />
+      )}
     </>
   )
 }
-

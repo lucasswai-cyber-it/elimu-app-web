@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react'
+﻿import AnnouncementsBanner from '../components/AnnouncementsBanner'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 
@@ -75,6 +76,7 @@ export default function Dashboard() {
 
   return (
     <>
+      <AnnouncementsBanner isAdmin={(profile?.role || '').toLowerCase() === 'admin'} />
       <h2>Welcome, {displayName}</h2>
 
       <div className="stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
@@ -129,4 +131,5 @@ export default function Dashboard() {
     </>
   )
 }
+
 

@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react'
+﻿import TopicQA from '../components/TopicQA'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 import MarkdownBody from '../components/MarkdownBody'
@@ -202,6 +203,7 @@ export default function NoteDetail() {
           })}
         </div>
       )}
+      <TopicQA noteId={note?.id} />
     </div>
   )
 }
