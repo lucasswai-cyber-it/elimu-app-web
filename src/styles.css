@@ -239,3 +239,29 @@ legend { font-size: .9rem; font-weight: 600; padding: 0 .3rem; }
   animation: tapBounce 1.2s ease-in-out infinite;
   pointer-events: none;
 }
+
+/* Anti-screenshot & anti-print protection */
+@media print {
+  body:not(.admin-unrestricted) * {
+    display: none !important;
+  }
+  body:not(.admin-unrestricted)::after {
+    content: "Printing and screenshots are disabled for Elimu App content.";
+    display: block;
+    font-size: 18px;
+    text-align: center;
+    margin-top: 40vh;
+  }
+}
+
+body:not(.admin-unrestricted) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+body:not(.admin-unrestricted) input,
+body:not(.admin-unrestricted) textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
