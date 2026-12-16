@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Elimu App</string>
+    <string name="title_activity_main">Elimu App</string>
+    <string name="package_name">com.elimuapp.ilearn</string>
+    <string name="custom_url_scheme">com.elimuapp.ilearn</string>
+</resources>
