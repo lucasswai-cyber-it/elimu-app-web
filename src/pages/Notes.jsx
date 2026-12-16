@@ -63,7 +63,7 @@ export default function Notes() {
     <>
       <div className="row-between">
         <h2>Study Notes</h2>
-        {isStaff && <button className="btn" onClick={create}>Ongeza Notes</button>}
+        {isStaff && <button className="btn" onClick={create}>+ Add Notes</button>}
       </div>
 
       {subjects.length > 0 && (
@@ -123,6 +123,7 @@ export default function Notes() {
     </>
   )
 }
+
 
 
 
