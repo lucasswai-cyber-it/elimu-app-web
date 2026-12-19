@@ -32,10 +32,27 @@ function NotConfigured() {
 }
 
 function Protected({ children, staffOnly }) {
-  const { session, profile, loading, isStaff } = useAuth()
+  const { session, profile, profileError, loading, isStaff, refreshProfile, signOut } = useAuth()
   if (loading) return <div className="center-note">Loading...</div>
   if (!session) return <Navigate to="/login" replace />
-  if (!profile) return <div className="center-note">Loading profile...</div>
+  if (!profile) {
+    return (
+      <div className="auth-wrap">
+        <div className="card">
+          <h3>Profile Not Loaded</h3>
+          <p>{profileError || 'Your account profile was not found yet.'}</p>
+          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.75rem' }}>
+            <button className="btn" type="button" onClick={() => void refreshProfile()}>
+              Retry
+            </button>
+            <button className="btn" type="button" onClick={() => void signOut()}>
+              Sign Out
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
   if (staffOnly && !isStaff) return <Navigate to="/" replace />
   return children
 }
@@ -72,6 +89,7 @@ export default function App() {
     </Routes>
   )
 }
+
 
 
 

@@ -74,6 +74,7 @@ export default function Login() {
           data: {
             full_name: fullName.trim(),
             registration_number: regNo.trim(),
+            reg_no: regNo.trim(),
             role: 'student'
           }
         }
@@ -318,3 +319,4 @@ export default function Login() {
     </div>
   )
 }
+
